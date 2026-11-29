@@ -43,12 +43,27 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
 button { font: inherit; font-weight: 900; color: var(--accent-ink); background: var(--accent); border: 0; border-radius: 999px; padding: 10px 28px; min-height: 44px; cursor: pointer; box-shadow: 0 6px 18px rgba(255, 122, 89, .35); }
 button:focus-visible { outline: 3px solid var(--text); outline-offset: 3px; }
 .mini { padding: 6px 18px; font-size: .88rem; font-weight: 800; background: var(--panel); color: var(--text); border: 1px solid var(--edge); box-shadow: none; }
+.fuel { margin-left: auto; padding: 6px 16px; font-size: .88rem; font-weight: 800; background: transparent; color: var(--accent); border: 1.5px solid var(--accent); box-shadow: none; transition: background .15s, color .15s; }
+.fuel:hover { background: var(--accent); color: var(--accent-ink); }
+.fuel-dialog { width: min(500px, calc(100vw - 32px)); padding: 0; border: 1px solid var(--edge); border-radius: 18px; background: var(--panel); color: var(--text); font-family: var(--round); box-shadow: 0 24px 80px rgba(0, 0, 0, .55); }
+.fuel-dialog::backdrop { background: rgba(14, 16, 26, .72); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
+.fuel-shell { position: relative; padding: 22px 22px 20px; display: flex; flex-direction: column; gap: 14px; }
+.fuel-shell h2 { margin: 0; padding-right: 40px; font-size: 1.2rem; font-weight: 900; text-wrap: balance; }
+.fuel-shell h2 span { color: var(--accent); }
+.fuel-shell p { margin: 0; font-size: .9rem; font-weight: 600; color: var(--dim); line-height: 1.55; }
+.fuel-close { position: absolute; top: 12px; right: 12px; width: 36px; min-height: 36px; padding: 0; font-size: 1.3rem; line-height: 1; background: var(--bg); color: var(--text); border: 1px solid var(--edge); box-shadow: none; }
+.fuel-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.fuel-grid figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.fuel-grid figcaption { font-size: .85rem; font-weight: 800; }
+.fuel-grid .qr { width: 100%; aspect-ratio: 1; background: #fff; border-radius: 12px; overflow: hidden; }
+.fuel-grid img { display: block; width: 100%; height: 100%; object-fit: cover; }
+@media (max-width: 380px) { .fuel-grid { grid-template-columns: 1fr; } }
 .rules { margin: 0; font-size: .9rem; font-weight: 600; color: var(--dim); line-height: 1.6; }
 </style>
 </head>
 <body>
 <div class="wrap">
-  <div class="bar"><h1><span>日向</span>HINATA</h1><div class="tag">Cats in the sun nap and earn fish. Cats in the shade stay awake and guard.</div><button class="mini" id="pauseBtn" type="button">Pause</button><button class="mini" id="speedBtn" type="button">Speed x1</button></div>
+  <div class="bar"><h1><span>日向</span>HINATA</h1><div class="tag">Cats in the sun nap and earn fish. Cats in the shade stay awake and guard.</div><button class="mini" id="pauseBtn" type="button">Pause</button><button class="mini" id="speedBtn" type="button">Speed x1</button><button class="fuel" id="fuelBtn" type="button" aria-haspopup="dialog">Fuel my next build</button></div>
   <div class="stage">
     <canvas id="game" width="960" height="540" aria-label="Hinata game board"></canvas>
     <div class="veil" id="veil">
@@ -61,6 +76,17 @@ button:focus-visible { outline: 3px solid var(--text); outline-offset: 3px; }
   <p class="rules">Keys 1 to 5 pick a cat, 6 the parasol, 0 Shoo (sends a cat home for half its price). The sun moves away from the house, so the squares that earn fish in the morning become your guard posts by evening. A cat that wakes from a nap saves up one special move (the gold star) and uses it on the next intruder in its lane; the longer the nap, the stronger the move.</p>
 </div>
 
+<dialog class="fuel-dialog" id="fuelDialog" aria-labelledby="fuelTitle">
+  <div class="fuel-shell">
+    <button class="fuel-close" id="fuelClose" type="button" aria-label="Close">&times;</button>
+    <h2 id="fuelTitle">Enjoying Hinata? <span>Fuel my next build.</span></h2>
+    <p>Help cover AI credits and hosting so I can keep making free games and apps.</p>
+    <div class="fuel-grid">
+      <figure><span class="qr"><img src="https://thangldw.github.io/assets/support-kofi.png" alt="Ko-fi QR code" loading="lazy" width="220" height="220"></span><figcaption>Global</figcaption></figure>
+      <figure><span class="qr"><img src="https://thangldw.github.io/assets/support-shopeepay.jpg" alt="ShopeePay QR code" loading="lazy" width="220" height="220"></span><figcaption>Vietnam</figcaption></figure>
+    </div>
+  </div>
+</dialog>
 <script>
 (() => {
 const W = 960, H = 540, CELL = 84, COLS = 9, ROWS = 5, BX = 150, BY = 102, BW = COLS * CELL, BH = ROWS * CELL;
@@ -526,6 +552,11 @@ day = 2;
 let saved = 0; try { saved = Math.max(0, Math.min(DAYS.length - 1, +localStorage.getItem('hinata-day') || 0)); } catch (e) {}
 if (saved > 0) { veilBtn.textContent = 'Continue from day ' + (saved + 1); veilAction = () => startDay(saved); veilAlt.hidden = false; }
 veilAlt.addEventListener('click', () => startDay(0));
+const fuelDlg = document.getElementById('fuelDialog'); let fuelWasPaused = false;
+document.getElementById('fuelBtn').addEventListener('click', () => { fuelWasPaused = paused; paused = true; fuelDlg.showModal(); });
+document.getElementById('fuelClose').addEventListener('click', () => fuelDlg.close());
+fuelDlg.addEventListener('click', e => { if (e.target === fuelDlg) fuelDlg.close(); });
+fuelDlg.addEventListener('close', () => { paused = fuelWasPaused; });
 requestAnimationFrame(frame);
 })();
 </script>
