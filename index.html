@@ -84,7 +84,7 @@ button.album-card { cursor: pointer; } button.album-card:hover { border-color: v
 </head>
 <body>
 <div class="wrap">
-  <div class="bar"><h1><span>日向</span>HINATA</h1><div class="tag">Cats in the sun nap and earn fish. Cats in the shade stay awake and guard.</div><button class="mini" id="pauseBtn" type="button">Pause</button><button class="mini" id="speedBtn" type="button">Speed x1</button><button class="mini" id="soundBtn" type="button" aria-pressed="true">Sound on</button><button class="mini" id="albumBtn" type="button" aria-haspopup="dialog">Album</button><button class="fuel" id="fuelBtn" type="button" aria-haspopup="dialog">Fuel my next build</button></div>
+  <div class="bar"><h1><span>日向</span>HINATA</h1><div class="tag">Cats in the sun nap and earn fish. Cats in the shade stay awake and guard.</div><button class="mini" id="pauseBtn" type="button">Pause</button><button class="mini" id="speedBtn" type="button">Speed x1</button><button class="mini" id="soundBtn" type="button" aria-pressed="true">Sound on</button><button class="mini" id="photoBtn" type="button" title="Save a photo of the veranda">Photo</button><button class="mini" id="albumBtn" type="button" aria-haspopup="dialog">Album</button><button class="fuel" id="fuelBtn" type="button" aria-haspopup="dialog">Fuel my next build</button></div>
   <div class="stage">
     <canvas id="game" width="960" height="540" aria-label="Hinata game board"></canvas>
     <div class="veil" id="veil">
@@ -588,6 +588,7 @@ function draw(now) {
   if (comboT > 0 && combo >= 2) { ctx.font = '900 18px ' + FONT; ctx.textAlign = 'center'; ctx.lineWidth = 5; ctx.strokeStyle = '#fff'; const m = 'combo x' + combo; ctx.globalAlpha = Math.min(1, comboT * 2); ctx.strokeText(m, BX + BW / 2, BY + BH - 14); ctx.fillStyle = '#e8743b'; ctx.fillText(m, BX + BW / 2, BY + BH - 14); ctx.globalAlpha = 1; }
   // HUD
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  if (flash > 0) { ctx.fillStyle = 'rgba(255,255,255,' + flash + ')'; ctx.fillRect(0, 0, W, H); flash = Math.max(0, flash - .05); }
   ctx.textAlign = 'left'; ctx.fillStyle = '#262a3d'; ctx.fillRect(0, 0, W, 96);
   ctx.beginPath(); ctx.roundRect(16, 26, 132, 44, 22); ctx.fillStyle = '#353a55'; ctx.fill();
   drawFish(40, 48, 1.25, 0, '#9fd0ee'); ctx.fillStyle = '#ffffff'; ctx.font = '900 24px ' + FONT; ctx.fillText(String(Math.floor(treats)), 68, 57);
@@ -700,6 +701,25 @@ function renderAlbum() {
   }
   document.getElementById('albumCount').textContent = met + '/' + total + (album.pats ? ' \u00b7 ' + album.pats + ' pats' : '');
 }
+// ---------- photo mode: the current frame with a polaroid border and caption, saved as PNG ----------
+document.getElementById('photoBtn').addEventListener('click', () => {
+  const pad = 24 * dpr, cap = 64 * dpr, w = cv.width + pad * 2, h = cv.height + pad + cap;
+  const out = document.createElement('canvas'); out.width = w; out.height = h;
+  const g = out.getContext('2d');
+  g.fillStyle = '#fffaf0'; g.fillRect(0, 0, w, h);
+  g.drawImage(cv, pad, pad);
+  g.fillStyle = '#5a4632'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.font = '800 ' + 22 * dpr + 'px ' + FONT;
+  const where = isMoon() ? 'Moonlight night ' + (day - MOON + 1) : 'Day ' + (day + 1);
+  g.fillText('Hinata \u00b7 ' + where + ' \u00b7 ' + fish.filter(Boolean).length + ' of 5 fish safe', w / 2, cv.height + pad + cap / 2 - 6 * dpr);
+  g.font = '600 ' + 13 * dpr + 'px ' + FONT; g.fillStyle = '#9a8468';
+  g.fillText('thangldw.github.io/hinata', w / 2, cv.height + pad + cap / 2 + 16 * dpr);
+  const a = document.createElement('a');
+  a.download = 'hinata-' + (isMoon() ? 'moon-' + (day - MOON + 1) : 'day-' + (day + 1)) + '.png';
+  a.href = out.toDataURL('image/png'); a.click();
+  beep(1400, .06, 'square', .05); flash = .5;
+});
+let flash = 0;
 let albumWasPaused = false;
 document.getElementById('albumBtn').addEventListener('click', () => { albumWasPaused = paused; paused = true; renderAlbum(); albumDlg.showModal(); });
 document.getElementById('albumClose').addEventListener('click', () => albumDlg.close());
