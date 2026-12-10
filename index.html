@@ -69,12 +69,22 @@ button:focus-visible { outline: 3px solid var(--text); outline-offset: 3px; }
 .days button.moon { background: #2c2f5a; border-color: #7c83d8; }
 .days button:disabled { opacity: .4; cursor: default; }
 @media (prefers-reduced-motion: reduce) { .stars span { animation: none; transform: none; opacity: 1; } }
+.album { width: min(640px, calc(100vw - 32px)); }
+.album-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; max-height: min(60vh, 520px); overflow-y: auto; }
+.album-card { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 8px; border-radius: 14px; background: var(--bg); border: 1px solid var(--edge); text-align: center; box-shadow: none; color: var(--text); min-height: 0; font-weight: 600; }
+button.album-card { cursor: pointer; } button.album-card:hover { border-color: var(--accent); }
+.album-card canvas { position: static; inset: auto; width: 88px; height: 88px; flex: none; }
+.album-card b { font-size: .95rem; } .album-card small { color: var(--dim); font-size: .76rem; line-height: 1.35; }
+.album-card.locked canvas { filter: brightness(0) opacity(.35); }
+.album-card .heart { position: absolute; top: 18px; left: 50%; color: #ff7a9a; font-size: 1.3rem; pointer-events: none; animation: heart .9s ease-out forwards; }
+@keyframes heart { from { transform: translate(-50%, 0) scale(.6); opacity: 1; } to { transform: translate(-50%, -46px) scale(1.3); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .album-card .heart { animation: none; opacity: 0; } }
 .rules { margin: 0; font-size: .9rem; font-weight: 600; color: var(--dim); line-height: 1.6; }
 </style>
 </head>
 <body>
 <div class="wrap">
-  <div class="bar"><h1><span>日向</span>HINATA</h1><div class="tag">Cats in the sun nap and earn fish. Cats in the shade stay awake and guard.</div><button class="mini" id="pauseBtn" type="button">Pause</button><button class="mini" id="speedBtn" type="button">Speed x1</button><button class="mini" id="soundBtn" type="button" aria-pressed="true">Sound on</button><button class="fuel" id="fuelBtn" type="button" aria-haspopup="dialog">Fuel my next build</button></div>
+  <div class="bar"><h1><span>日向</span>HINATA</h1><div class="tag">Cats in the sun nap and earn fish. Cats in the shade stay awake and guard.</div><button class="mini" id="pauseBtn" type="button">Pause</button><button class="mini" id="speedBtn" type="button">Speed x1</button><button class="mini" id="soundBtn" type="button" aria-pressed="true">Sound on</button><button class="mini" id="albumBtn" type="button" aria-haspopup="dialog">Album</button><button class="fuel" id="fuelBtn" type="button" aria-haspopup="dialog">Fuel my next build</button></div>
   <div class="stage">
     <canvas id="game" width="960" height="540" aria-label="Hinata game board"></canvas>
     <div class="veil" id="veil">
@@ -89,6 +99,14 @@ button:focus-visible { outline: 3px solid var(--text); outline-offset: 3px; }
   <p class="rules">Keys 1 to 5 pick a cat, 6 the parasol, 0 Shoo (sends a cat home for half its price). The sun moves away from the house, so the squares that earn fish in the morning become your guard posts by evening. A cat that wakes from a nap saves up one special move (the gold star) and uses it on the next intruder in its lane; the longer the nap, the stronger the move. Sweep up fish quickly for a combo bonus. Each day earns up to three stars for the fish you keep; clear day 5 to unlock Moonlight, an endless night shift.</p>
 </div>
 
+<dialog class="fuel-dialog album" id="albumDialog" aria-labelledby="albumTitle">
+  <div class="fuel-shell">
+    <button class="fuel-close" id="albumClose" type="button" aria-label="Close">&times;</button>
+    <h2 id="albumTitle">The garden album <span id="albumCount"></span></h2>
+    <p>Everyone who has visited the veranda. Tap a cat to give it a pat.</p>
+    <div class="album-grid" id="albumGrid"></div>
+  </div>
+</dialog>
 <dialog class="fuel-dialog" id="fuelDialog" aria-labelledby="fuelTitle">
   <div class="fuel-shell">
     <button class="fuel-close" id="fuelClose" type="button" aria-label="Close">&times;</button>
@@ -104,7 +122,8 @@ button:focus-visible { outline: 3px solid var(--text); outline-offset: 3px; }
 (() => {
 const W = 960, H = 540, CELL = 84, COLS = 9, ROWS = 5, BX = 150, BY = 102, BW = COLS * CELL, BH = ROWS * CELL;
 const INK = '#2b2740', FONT = '"Nunito", "Zen Maru Gothic", system-ui, sans-serif';
-const cv = document.getElementById('game'), ctx = cv.getContext('2d');
+const cv = document.getElementById('game');
+let ctx = cv.getContext('2d');
 const dpr = Math.min(2, window.devicePixelRatio || 1);
 cv.width = W * dpr; cv.height = H * dpr;
 // static garden, painted once per light condition
@@ -160,6 +179,7 @@ let drip = 6, rings = [], shade = new Set(), clouds = [], overcast = false;
 let shooed = 0, combo = 0, comboT = 0, shake = 0;
 const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } };
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+let album = load('hinata-album', { shooed: {}, placed: {}, pats: 0 });
 let stars = load('hinata-stars', []), moonBest = load('hinata-moon-best', 0), muted = load('hinata-muted', false);
 // tiny synth, no assets
 let ac = null;
@@ -218,6 +238,7 @@ function renderDays() {
   veilDays.hidden = false;
 }
 function show(title, text, btn, action, got) {
+  save('hinata-album', album);
   veilAlt.hidden = true; veilTitle.textContent = title; veilText.textContent = text; veilBtn.textContent = btn; veilAction = action; veil.hidden = false;
   veilStars.textContent = '';
   if (got) { for (let i = 0; i < 3; i++) { const sp = document.createElement('span'); sp.textContent = '\u2605'; if (i < got) sp.className = 'on'; veilStars.append(sp); } veilStars.setAttribute('aria-label', got + ' of 3 stars'); }
@@ -265,7 +286,7 @@ cv.addEventListener('pointerdown', e => {
   const K = KIND[selected];
   if (treats < K.cost || (cool[selected] || 0) > 0) return;
   treats -= K.cost; cool[selected] = K.cd;
-  sfx.place();
+  sfx.place(); album.placed[selected] = (album.placed[selected] || 0) + 1;
   cats.push({ kind: selected, r, c, x: BX + c * CELL + 42, y: BY + r * CELL + 44, hp: K.hp, prod: K.rate * 0.6, cd: 0.4, swipe: 0, hurt: 0, alert: false, asleep: false, born: .25 });
   selected = null;
 });
@@ -342,7 +363,7 @@ function update(dt) {
   }
   shots = shots.filter(s => s.x < (s.zoom ? BX + BW + 10 : W + 20));
   for (const g of rings) g.life -= dt; rings = rings.filter(g => g.life > 0);
-  for (const f of foes) if (f.hp <= 0 && f.hp > -1e8) { puff(f.x, f.y, '#fff'); shooed++; sfx.hit(); }
+  for (const f of foes) if (f.hp <= 0 && f.hp > -1e8) { puff(f.x, f.y, '#fff'); shooed++; sfx.hit(); album.shooed[f.kind] = (album.shooed[f.kind] || 0) + 1; }
   foes = foes.filter(f => f.hp > 0);
   for (const c of cats) if (c.hp <= 0) puff(c.x, c.y, '#ffd9b0');
   cats = cats.filter(c => c.hp > 0);
@@ -635,6 +656,55 @@ day = 2;
 let saved = 0; try { saved = Math.max(0, Math.min(DAYS.length - 1, +localStorage.getItem('hinata-day') || 0)); } catch (e) {}
 if (saved > 0) { veilBtn.textContent = 'Continue from day ' + (saved + 1); veilAction = () => startDay(saved); veilAlt.hidden = false; }
 veilAlt.addEventListener('click', () => startDay(0));
+// ---------- album ----------
+const BIO = {
+  kitten: 'Tiny and cheap. Swats anything that gets close.', mike: 'A calico all-rounder who flicks fish bones down the lane.',
+  daifuku: 'Very round. Blocks the lane and heals while napping.', kuro: 'A black cat with quick claws for anything near.',
+  suzu: 'Her bell slows every intruder close by.',
+  mouse: 'Just wants a snack.', crow: 'Hops over the first cat it meets.', tanuki: 'Slow, stubborn, wears a leaf hat.',
+  mole: 'Tunnels under sleeping cats.', weasel: 'Fast in the shade, lazy in the sun.'
+};
+function portrait(draw) {
+  const c = document.createElement('canvas'), r = Math.min(2, window.devicePixelRatio || 1);
+  c.width = c.height = 88 * r; const saved = ctx; ctx = c.getContext('2d'); ctx.scale(r, r);
+  try { draw(); } finally { ctx = saved; }
+  return c;
+}
+const albumDlg = document.getElementById('albumDialog'), albumGrid = document.getElementById('albumGrid');
+function renderAlbum() {
+  albumGrid.textContent = '';
+  let met = 0, total = 0;
+  for (const k of ORDER) {
+    total++; const n = album.placed[k] || 0; if (n) met++;
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'album-card' + (n ? '' : ' locked');
+    b.append(portrait(() => drawCat(44, 50, k, { asleep: false }, 0)));
+    const name = document.createElement('b'); name.textContent = n ? KIND[k].name : '???';
+    const info = document.createElement('small'); info.textContent = n ? BIO[k] + ' Placed ' + n + '×.' : 'Not met yet.';
+    b.append(name, info);
+    b.setAttribute('aria-label', n ? 'Pat ' + KIND[k].name : 'Unknown cat');
+    b.addEventListener('click', () => {
+      if (!n) return;
+      album.pats = (album.pats || 0) + 1; save('hinata-album', album);
+      beep(220, .35, 'triangle', .05, 180); setTimeout(() => beep(240, .3, 'triangle', .04, 200), 160);
+      const h = document.createElement('span'); h.className = 'heart'; h.textContent = '\u2665'; b.append(h); setTimeout(() => h.remove(), 900);
+    });
+    albumGrid.append(b);
+  }
+  for (const k of Object.keys(FOE)) {
+    total++; const n = album.shooed[k] || 0; if (n) met++;
+    const d = document.createElement('div'); d.className = 'album-card' + (n ? '' : ' locked');
+    d.append(portrait(() => drawFoe({ kind: k, x: 44, y: 44, hp: FOE[k].hp, ph: 0, fly: false, hurt: 0 }, 0)));
+    const name = document.createElement('b'); name.textContent = n ? k[0].toUpperCase() + k.slice(1) : '???';
+    const info = document.createElement('small'); info.textContent = n ? BIO[k] + ' Shooed ' + n + '×.' : 'Not met yet.';
+    d.append(name, info); albumGrid.append(d);
+  }
+  document.getElementById('albumCount').textContent = met + '/' + total + (album.pats ? ' \u00b7 ' + album.pats + ' pats' : '');
+}
+let albumWasPaused = false;
+document.getElementById('albumBtn').addEventListener('click', () => { albumWasPaused = paused; paused = true; renderAlbum(); albumDlg.showModal(); });
+document.getElementById('albumClose').addEventListener('click', () => albumDlg.close());
+albumDlg.addEventListener('click', e => { if (e.target === albumDlg) albumDlg.close(); });
+albumDlg.addEventListener('close', () => { paused = albumWasPaused; save('hinata-album', album); });
 const soundBtn = document.getElementById('soundBtn');
 const syncSound = () => { soundBtn.textContent = muted ? 'Sound off' : 'Sound on'; soundBtn.setAttribute('aria-pressed', String(!muted)); };
 soundBtn.addEventListener('click', () => { muted = !muted; save('hinata-muted', muted); syncSound(); if (!muted) sfx.coin(1); });
