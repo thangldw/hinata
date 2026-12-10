@@ -198,6 +198,7 @@ const sfx = {
   place: () => beep(320, .12, 'sine', .09, 520),
   hit: () => beep(180, .08, 'square', .03, 120),
   stolen: () => beep(300, .4, 'sawtooth', .06, 90),
+  purr: () => { beep(150, .18, 'sine', .05, 110); setTimeout(() => beep(150, .18, 'sine', .05, 110), 160); },
   move: () => beep(520, .25, 'triangle', .07, 1040),
   win: () => [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => beep(f, .22, 'triangle', .07), i * 110))
 };
@@ -272,8 +273,9 @@ cv.addEventListener('pointerdown', e => {
   const cs = tray();
   for (let i = 0; i < cs.length; i++) { const q = cardRect(i); if (ptr.x > q.x && ptr.x < q.x + q.w && ptr.y > q.y && ptr.y < q.y + q.h) { selected = selected === cs[i] ? null : cs[i]; return; } }
   const c = Math.floor((ptr.x - BX) / CELL), r = Math.floor((ptr.y - BY) / CELL);
-  if (!selected || c < 0 || c >= COLS || r < 0 || r >= ROWS) return;
+  if (c < 0 || c >= COLS || r < 0 || r >= ROWS) return;
   const here = catAt(r, c);
+  if (!selected) { if (here && !(here.pet > 0)) { here.pet = .8; here.born = .2; sfx.purr(); floats.push({ x: here.x, y: here.y - 34, text: '♥', life: 1 }); album.pats = (album.pats || 0) + 1; } return; }
   if (selected === 'shoo') {
     if (here) { const back = Math.floor(KIND[here.kind].cost / 2); treats += back; floats.push({ x: here.x, y: here.y - 30, text: '+' + back, life: 1 }); puff(here.x, here.y, '#ffd9b0'); cats = cats.filter(k => k !== here); selected = null; }
     return;
@@ -309,7 +311,7 @@ function update(dt) {
     const K = KIND[c.kind];
     const was = c.asleep;
     c.asleep = sunny(c.r, c.c); c.hurt = Math.max(0, c.hurt - dt); c.swipe = Math.max(0, c.swipe - dt);
-    c.gone = Math.max(0, (c.gone || 0) - dt); c.pt = Math.max(0, (c.pt || 0) - dt); c.born = Math.max(0, (c.born || 0) - dt);
+    c.gone = Math.max(0, (c.gone || 0) - dt); c.pt = Math.max(0, (c.pt || 0) - dt); c.born = Math.max(0, (c.born || 0) - dt); c.pet = Math.max(0, (c.pet || 0) - dt);
     if (c.asleep) c.nap = (c.nap || 0) + dt;
     else { if (was && c.nap > 3) c.charge = Math.min(2, .5 + c.nap / 20); c.nap = 0; }
     const lane = foes.filter(f => f.r === c.r && f.x > c.x - 12);
