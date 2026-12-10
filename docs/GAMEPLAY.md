@@ -35,6 +35,9 @@ Finishing a day awards stars for the drying fish still on the rack: 5 fish = 3 s
 ## Moonlight (endless)
 Clearing day 5 unlocks Moonlight, an endless night shift with all five cats. Night *n* (from 0) lasts `150 + 12n` s, spawns faster (`i0 = max(2.6, 4.4 - 0.25n)`, `i1 = max(1.2, 2 - 0.12n)`), starts with `200 + 25n` fish, and gives every foe `1 + 0.18n` times its HP. The run ends when three fish are stolen; the best night reached is stored as `hinata-moon-best`.
 
+## Album
+The Album button lists the five cats and five visitors. A cat appears once you have placed it, a visitor once you have shooed one; lifetime counts and pats are stored in `hinata-album` (saved at the end of each day and when the album closes).
+
 ## Economy
 Collecting fish tokens by hand within 1.6 s of each other builds a combo; from the third token on, each one pays an extra `5 x combo` fish. Fish tokens credit automatically after 5 s. Passive drip: 25 fish every 10 s. Parasol: 25 fish, 6 s cooldown. Shoo refunds half the cat's cost.
 
