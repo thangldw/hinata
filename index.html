@@ -58,22 +58,35 @@ button:focus-visible { outline: 3px solid var(--text); outline-offset: 3px; }
 .fuel-grid .qr { width: 100%; aspect-ratio: 1; background: #fff; border-radius: 12px; overflow: hidden; }
 .fuel-grid img { display: block; width: 100%; height: 100%; object-fit: cover; }
 @media (max-width: 380px) { .fuel-grid { grid-template-columns: 1fr; } }
+.stars { display: flex; gap: 6px; font-size: clamp(1.6rem, 5vw, 2.4rem); line-height: 1; }
+.stars span { color: #4a4f6c; transform: scale(.4); opacity: 0; animation: starpop .45s cubic-bezier(.3,1.6,.5,1) forwards; }
+.stars span.on { color: #ffd15c; text-shadow: 0 0 14px rgba(255,209,92,.7); }
+.stars span:nth-child(2) { animation-delay: .18s; } .stars span:nth-child(3) { animation-delay: .36s; }
+@keyframes starpop { to { transform: scale(1); opacity: 1; } }
+.days { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; max-width: 560px; }
+.days button { padding: 6px 12px; min-height: 40px; font-size: .82rem; font-weight: 800; background: var(--panel); color: var(--text); border: 1px solid var(--edge); box-shadow: none; display: flex; flex-direction: column; align-items: center; line-height: 1.15; }
+.days button small { color: #ffd15c; letter-spacing: 1px; font-size: .72rem; }
+.days button.moon { background: #2c2f5a; border-color: #7c83d8; }
+.days button:disabled { opacity: .4; cursor: default; }
+@media (prefers-reduced-motion: reduce) { .stars span { animation: none; transform: none; opacity: 1; } }
 .rules { margin: 0; font-size: .9rem; font-weight: 600; color: var(--dim); line-height: 1.6; }
 </style>
 </head>
 <body>
 <div class="wrap">
-  <div class="bar"><h1><span>日向</span>HINATA</h1><div class="tag">Cats in the sun nap and earn fish. Cats in the shade stay awake and guard.</div><button class="mini" id="pauseBtn" type="button">Pause</button><button class="mini" id="speedBtn" type="button">Speed x1</button><button class="fuel" id="fuelBtn" type="button" aria-haspopup="dialog">Fuel my next build</button></div>
+  <div class="bar"><h1><span>日向</span>HINATA</h1><div class="tag">Cats in the sun nap and earn fish. Cats in the shade stay awake and guard.</div><button class="mini" id="pauseBtn" type="button">Pause</button><button class="mini" id="speedBtn" type="button">Speed x1</button><button class="mini" id="soundBtn" type="button" aria-pressed="true">Sound on</button><button class="fuel" id="fuelBtn" type="button" aria-haspopup="dialog">Fuel my next build</button></div>
   <div class="stage">
     <canvas id="game" width="960" height="540" aria-label="Hinata game board"></canvas>
     <div class="veil" id="veil">
+      <div class="stars" id="veilStars" hidden></div>
       <h2 id="veilTitle">Guard the drying fish</h2>
       <p id="veilText">Pick a cat card, then tap a square to place it. The band of sunlight drifts across the garden through the day. A cat sitting in it falls asleep and purrs out fish; sweep over the fish to grab them early, or they float to you after a few seconds. A little fish also arrives on its own. A cat in the shade wakes up and fights. Lose three of the five drying fish and the day is over.</p>
       <button id="veilBtn" type="button">Start the morning</button>
       <button id="veilAlt" class="mini" type="button" hidden>Start from day 1</button>
+      <div class="days" id="veilDays" hidden></div>
     </div>
   </div>
-  <p class="rules">Keys 1 to 5 pick a cat, 6 the parasol, 0 Shoo (sends a cat home for half its price). The sun moves away from the house, so the squares that earn fish in the morning become your guard posts by evening. A cat that wakes from a nap saves up one special move (the gold star) and uses it on the next intruder in its lane; the longer the nap, the stronger the move.</p>
+  <p class="rules">Keys 1 to 5 pick a cat, 6 the parasol, 0 Shoo (sends a cat home for half its price). The sun moves away from the house, so the squares that earn fish in the morning become your guard posts by evening. A cat that wakes from a nap saves up one special move (the gold star) and uses it on the next intruder in its lane; the longer the nap, the stronger the move. Sweep up fish quickly for a combo bonus. Each day earns up to three stars for the fish you keep; clear day 5 to unlock Moonlight, an endless night shift.</p>
 </div>
 
 <dialog class="fuel-dialog" id="fuelDialog" aria-labelledby="fuelTitle">
@@ -133,21 +146,53 @@ const DAYS = [
   { D: 150, i0: 4.6, i1: 2.1, start: 200, cards: 5, mix: () => { const r = Math.random(); return r < .25 ? 'tanuki' : r < .5 ? 'crow' : r < .67 ? 'mole' : r < .84 ? 'weasel' : 'mouse'; } }
 ];
 
+// endless Moonlight shift: day index >= DAYS.length, each night a little longer and meaner
+const MOON = DAYS.length;
+function cfg(L) {
+  if (L < MOON) return DAYS[L];
+  const n = L - MOON;
+  return { D: 150 + n * 12, i0: Math.max(2.6, 4.4 - n * .25), i1: Math.max(1.2, 2 - n * .12), start: 200 + n * 25, cards: 5, hpMul: 1 + n * .18, mix: DAYS[4].mix };
+}
+const isMoon = () => day >= MOON;
 let day = 0, time = 0, treats = 0, cats = [], foes = [], shots = [], tokens = [], floats = [], puffs = [], schedule = [], fish = [], cool = {}, selected = null, state = 'idle', sunL = BX;
 const ptr = { x: -99, y: -99 };
 let drip = 6, rings = [], shade = new Set(), clouds = [], overcast = false;
+let shooed = 0, combo = 0, comboT = 0, shake = 0;
+const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } };
+const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+let stars = load('hinata-stars', []), moonBest = load('hinata-moon-best', 0), muted = load('hinata-muted', false);
+// tiny synth, no assets
+let ac = null;
+function beep(f, d, type, vol, slide) {
+  if (muted) return;
+  try {
+    ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+    const o = ac.createOscillator(), g = ac.createGain(), t0 = ac.currentTime;
+    o.type = type || 'sine'; o.frequency.setValueAtTime(f, t0); if (slide) o.frequency.exponentialRampToValueAtTime(slide, t0 + d);
+    g.gain.setValueAtTime(vol || .08, t0); g.gain.exponentialRampToValueAtTime(.0001, t0 + d);
+    o.connect(g); g.connect(ac.destination); o.start(t0); o.stop(t0 + d + .02);
+  } catch (e) {}
+}
+const sfx = {
+  coin: n => beep(660 + Math.min(n, 8) * 60, .12, 'triangle', .07),
+  place: () => beep(320, .12, 'sine', .09, 520),
+  hit: () => beep(180, .08, 'square', .03, 120),
+  stolen: () => beep(300, .4, 'sawtooth', .06, 90),
+  move: () => beep(520, .25, 'triangle', .07, 1040),
+  win: () => [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => beep(f, .22, 'triangle', .07), i * 110))
+};
 
 function makeSchedule(L) {
-  const cfg = DAYS[L], out = []; let t = 25;
-  while (t < cfg.D * 0.8) { out.push({ t, kind: cfg.mix(), r: Math.floor(Math.random() * ROWS) }); t += (cfg.i0 + (cfg.i1 - cfg.i0) * t / cfg.D) * (0.8 + 0.4 * Math.random()); }
-  for (let k = 0; k < 5 + 3 * L; k++) out.push({ t: cfg.D * 0.82 + k * 1.3, kind: cfg.mix(), r: Math.floor(Math.random() * ROWS) });
+  const C = cfg(L), out = []; let t = 25;
+  while (t < C.D * 0.8) { out.push({ t, kind: C.mix(), r: Math.floor(Math.random() * ROWS) }); t += (C.i0 + (C.i1 - C.i0) * t / C.D) * (0.8 + 0.4 * Math.random()); }
+  for (let k = 0; k < 5 + 3 * L; k++) out.push({ t: C.D * 0.82 + k * 1.3, kind: C.mix(), r: Math.floor(Math.random() * ROWS) });
   return out.sort((a, b) => a.t - b.t);
 }
 function startDay(L) {
-  day = L; time = 0; drip = 6; treats = DAYS[L].start; cats = []; foes = []; shots = []; tokens = []; floats = []; puffs = [];
-  shade = new Set(); overcast = false; rings = [];
-  clouds = L >= 2 ? [45, 85, 122].filter(t => t < DAYS[L].D - 10).map(t => t + Math.random() * 6) : [];
-  schedule = makeSchedule(L); fish = [true, true, true, true, true]; cool = {}; selected = null; state = 'play'; veil.hidden = true;
+  day = L; time = 0; drip = 6; treats = cfg(L).start; cats = []; foes = []; shots = []; tokens = []; floats = []; puffs = [];
+  shade = new Set(); overcast = false; rings = []; shooed = 0; combo = 0; comboT = 0; shake = 0;
+  clouds = L >= 2 ? [45, 85, 122].filter(t => t < cfg(L).D - 10).map(t => t + Math.random() * 6) : [];
+  schedule = makeSchedule(L); fish = [true, true, true, true, true]; cool = {}; selected = null; state = 'play'; veil.hidden = true; paused = false; pauseBtn.textContent = 'Pause';
 }
 const veil = document.getElementById('veil'), veilTitle = document.getElementById('veilTitle'), veilText = document.getElementById('veilText'), veilBtn = document.getElementById('veilBtn'), veilAlt = document.getElementById('veilAlt');
 let veilAction = () => startDay(0);
@@ -156,18 +201,43 @@ let speed = 1, paused = false;
 const pauseBtn = document.getElementById('pauseBtn'), speedBtn = document.getElementById('speedBtn');
 pauseBtn.addEventListener('click', () => { paused = !paused; pauseBtn.textContent = paused ? 'Resume' : 'Pause'; });
 speedBtn.addEventListener('click', () => { speed = speed === 1 ? 2 : 1; speedBtn.textContent = 'Speed x' + speed; });
-function show(title, text, btn, action) { veilAlt.hidden = true; veilTitle.textContent = title; veilText.textContent = text; veilBtn.textContent = btn; veilAction = action; veil.hidden = false; }
+const veilStars = document.getElementById('veilStars'), veilDays = document.getElementById('veilDays');
+function renderDays() {
+  veilDays.textContent = '';
+  let reached = 0; try { reached = +localStorage.getItem('hinata-day') || 0; } catch (e) {}
+  const open = Math.max(1, reached + 1, stars.filter(Boolean).length + 1);
+  for (let i = 0; i <= DAYS.length; i++) {
+    const b = document.createElement('button'); b.type = 'button';
+    const moon = i === DAYS.length, ok = moon ? !!stars[DAYS.length - 1] : i < open;
+    b.disabled = !ok; if (moon) b.className = 'moon';
+    b.append(moon ? 'Moonlight' : 'Day ' + (i + 1));
+    const sm = document.createElement('small'); sm.textContent = moon ? (moonBest ? 'best ' + moonBest : '\u263E') : '\u2605'.repeat(stars[i] || 0) + '\u2606'.repeat(3 - (stars[i] || 0)); b.append(sm);
+    b.addEventListener('click', () => startDay(i));
+    veilDays.append(b);
+  }
+  veilDays.hidden = false;
+}
+function show(title, text, btn, action, got) {
+  veilAlt.hidden = true; veilTitle.textContent = title; veilText.textContent = text; veilBtn.textContent = btn; veilAction = action; veil.hidden = false;
+  veilStars.textContent = '';
+  if (got) { for (let i = 0; i < 3; i++) { const sp = document.createElement('span'); sp.textContent = '\u2605'; if (i < got) sp.className = 'on'; veilStars.append(sp); } veilStars.setAttribute('aria-label', got + ' of 3 stars'); }
+  veilStars.hidden = !got; renderDays();
+}
 
 const rowOff = r => (2 - r) * 12;
 const sunnyX = (r, x) => { if (overcast) return false; const l = sunL + rowOff(r); return x > l && x < l + SUNW; };
 const sunny = (r, c) => !shade.has(r + ',' + c) && sunnyX(r, BX + c * CELL + 42);
 const catAt = (r, c) => cats.find(k => k.r === r && k.c === c);
-const cards = () => ORDER.slice(0, DAYS[day].cards);
+const cards = () => ORDER.slice(0, cfg(day).cards);
 const tray = () => cards().concat(day >= 1 ? ['parasol'] : [], ['shoo']);
 const cardRect = i => ({ x: 166 + i * 70, y: 10, w: 66, h: 76 });
 
 function collectNear(x, y) {
-  for (const t of tokens) if (!t.got && Math.hypot(t.x - x, t.y - y) < 40) { t.got = true; treats += t.v; floats.push({ x: t.x, y: t.y, text: '+' + t.v, life: 1 }); }
+  for (const t of tokens) if (!t.got && Math.hypot(t.x - x, t.y - y) < 40) {
+    t.got = true; treats += t.v; floats.push({ x: t.x, y: t.y, text: '+' + t.v, life: 1 });
+    combo = comboT > 0 ? combo + 1 : 1; comboT = 1.6; sfx.coin(combo);
+    if (combo >= 3) { const b = 5 * combo; treats += b; floats.push({ x: t.x, y: t.y - 22, text: 'Combo x' + combo + ' +' + b, life: 1.2 }); }
+  }
   tokens = tokens.filter(t => !t.got);
 }
 function pt(e) { const b = cv.getBoundingClientRect(); return [(e.clientX - b.left) / b.width * W, (e.clientY - b.top) / b.height * H]; }
@@ -195,6 +265,7 @@ cv.addEventListener('pointerdown', e => {
   const K = KIND[selected];
   if (treats < K.cost || (cool[selected] || 0) > 0) return;
   treats -= K.cost; cool[selected] = K.cd;
+  sfx.place();
   cats.push({ kind: selected, r, c, x: BX + c * CELL + 42, y: BY + r * CELL + 44, hp: K.hp, prod: K.rate * 0.6, cd: 0.4, swipe: 0, hurt: 0, alert: false, asleep: false, born: .25 });
   selected = null;
 });
@@ -203,13 +274,13 @@ window.addEventListener('keydown', e => { const i = '12345'.indexOf(e.key); cons
 function puff(x, y, col) { for (let i = 0; i < 8; i++) puffs.push({ x, y, vx: (Math.random() - .5) * 110, vy: (Math.random() - .7) * 110, life: .6, col }); }
 function hitFoe(f, d) { f.hp -= d; f.hurt = .15; }
 function update(dt) {
-  time += dt;
-  const D = DAYS[day].D;
+  time += dt; comboT = Math.max(0, comboT - dt); shake = Math.max(0, shake - dt);
+  const D = cfg(day).D;
   overcast = clouds.some(t0 => time >= t0 && time < t0 + 7);
   sunL = BX + Math.min(1, time / D) * SUN_TRAVEL;
   drip -= dt;
   if (drip <= 0) { drip = 10; treats += 25; floats.push({ x: 110, y: 22, text: '+25', life: 1 }); }
-  while (schedule.length && schedule[0].t <= time) { const s = schedule.shift(); foes.push({ kind: s.kind, r: s.r, x: BX + BW + 40, y: BY + s.r * CELL + 46, hp: FOE[s.kind].hp, flown: false, skip: null, fly: false, hurt: 0, ph: Math.random() * 6 }); }
+  while (schedule.length && schedule[0].t <= time) { const s = schedule.shift(); foes.push({ kind: s.kind, r: s.r, x: BX + BW + 40, y: BY + s.r * CELL + 46, hp: FOE[s.kind].hp * (cfg(day).hpMul || 1), mhp: FOE[s.kind].hp * (cfg(day).hpMul || 1), flown: false, skip: null, fly: false, hurt: 0, ph: Math.random() * 6 }); }
   for (const k in cool) if (cool[k] > 0) cool[k] -= dt;
 
   for (const c of cats) {
@@ -238,7 +309,7 @@ function update(dt) {
         const close = lane.filter(f => f.x - c.x < 2.2 * CELL);
         if (close.length) { for (const f of close) { f.x = Math.min(BX + BW + 40, f.x + 90 * p); f.stun = 2 * p; hitFoe(f, 15); } rings.push({ x: c.x + 30, y: c.y, life: .5 }); label = 'Big stretch!'; }
       }
-      if (label) { floats.push({ x: c.x, y: c.y - 46, text: label, life: 1.3 }); c.charge = 0; }
+      if (label) { sfx.move(); floats.push({ x: c.x, y: c.y - 46, text: label, life: 1.3 }); c.charge = 0; }
     }
     if (c.volley > 0) { c.vt -= dt; if (c.vt <= 0) { shots.push({ x: c.x + 18, y: c.y - 8, r: c.r, v: 340, pierce: true, hit: new Set(), dmg: 30 * c.vp }); c.volley--; c.vt = .18; } }
     c.cd -= dt;
@@ -260,7 +331,7 @@ function update(dt) {
     else { f.x -= F.speed * (f.slow > 0 ? .55 : 1) * (f.kind === 'weasel' && sunnyX(f.r, f.x) ? .4 : 1) * dt; f.biting = false; }
     if (f.x < BX - 34) {
       f.hp = -1e9; const idx = fish[f.r] ? f.r : fish.findIndex(Boolean);
-      if (idx >= 0) { fish[idx] = false; floats.push({ x: 74, y: BY + idx * CELL + 30, text: 'stolen!', life: 1.4 }); }
+      if (idx >= 0) { fish[idx] = false; floats.push({ x: 74, y: BY + idx * CELL + 30, text: 'stolen!', life: 1.4 }); shake = .35; sfx.stolen(); }
     }
   }
   for (const s of shots) {
@@ -271,7 +342,7 @@ function update(dt) {
   }
   shots = shots.filter(s => s.x < (s.zoom ? BX + BW + 10 : W + 20));
   for (const g of rings) g.life -= dt; rings = rings.filter(g => g.life > 0);
-  for (const f of foes) if (f.hp <= 0 && f.hp > -1e8) puff(f.x, f.y, '#fff');
+  for (const f of foes) if (f.hp <= 0 && f.hp > -1e8) { puff(f.x, f.y, '#fff'); shooed++; sfx.hit(); }
   foes = foes.filter(f => f.hp > 0);
   for (const c of cats) if (c.hp <= 0) puff(c.x, c.y, '#ffd9b0');
   cats = cats.filter(c => c.hp > 0);
@@ -281,13 +352,21 @@ function update(dt) {
   for (const p of puffs) { p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt; } puffs = puffs.filter(p => p.life > 0);
 
   const left = fish.filter(Boolean).length;
-  if (left <= 2) { state = 'over'; show('The fish are gone', 'Three fish were carried off on day ' + (day + 1) + '. Try keeping at least one awake cat in every lane before the sun moves on.', 'Try this day again', () => startDay(day)); return; }
-  if (time > D && !schedule.length && !foes.length) {
+  if (left <= 2) {
     state = 'over';
+    if (isMoon()) { const n = day - MOON + 1, best = Math.max(moonBest, n); const rec = n > moonBest; moonBest = best; save('hinata-moon-best', best); show(rec ? 'New moonlight record!' : 'The night got away', 'You lasted ' + n + (n === 1 ? ' night' : ' nights') + ' and shooed ' + shooed + ' intruders on the last one. Best: ' + best + '.', 'Start a new night shift', () => startDay(MOON)); }
+    else show('The fish are gone', 'Three fish were carried off on day ' + (day + 1) + '. Try keeping at least one awake cat in every lane before the sun moves on.', 'Try this day again', () => startDay(day));
+    return;
+  }
+  if (time > D && !schedule.length && !foes.length) {
+    state = 'over'; sfx.win();
+    const got = left === 5 ? 3 : left === 4 ? 2 : 1;
+    if (isMoon()) { const n = day - MOON + 1; if (n > moonBest) { moonBest = n; save('hinata-moon-best', n); } show('Night ' + n + ' survived', left + ' of 5 fish safe, ' + shooed + ' intruders shooed. The next night is longer and the visitors are tougher.', 'Next night', () => startDay(day + 1), got); return; }
     const NEXT = ['Tomorrow the crows come: they hop over the first cat they meet. Daifuku joins you, a very round cat who blocks the lane and heals while napping. You also get parasols: one parasol keeps a square in the shade all day.', 'Tomorrow the tanuki arrive, slow and stubborn. Kuro joins you, a black cat who claws anything that comes close. Moles tunnel straight under any cat that is asleep, and passing clouds wake everyone up at once.', 'Tomorrow there are more of everything. Suzu joins you: her bell slows every intruder near her in the lane. Weasels sprint through shade but dawdle in the sun.', 'One last day. Everything comes at once, so bank fish early.'];
+    stars[day] = Math.max(stars[day] || 0, got); save('hinata-stars', stars);
     try { localStorage.setItem('hinata-day', String(Math.min(DAYS.length - 1, day + 1))); } catch (e) {}
-    if (day < DAYS.length - 1) show((left === 5 ? 'A perfect day. ' : 'Evening. ') + left + ' of 5 fish safe.', NEXT[day], 'Next morning', () => startDay(day + 1));
-    else show('Five days, fish intact', 'You kept ' + left + ' of 5 fish on the last day. That is the whole prototype.', 'Play again', () => startDay(0));
+    if (day < DAYS.length - 1) show((left === 5 ? 'A perfect day. ' : 'Evening. ') + left + ' of 5 fish safe.', NEXT[day] + ' (' + shooed + ' intruders shooed today.)', 'Next morning', () => startDay(day + 1), got);
+    else show('Five days, fish intact', 'You kept ' + left + ' of 5 fish on the last day. Moonlight is now open: an endless night shift that gets harder every night.', 'Start Moonlight', () => startDay(MOON), got);
   }
 }
 
@@ -381,7 +460,7 @@ function drawFoe(f, t) {
   ctx.restore();
   const F = FOE[f.kind];
   if (f.stun > 0) { ctx.fillStyle = '#ffcf4d'; ink(1.5); for (let i = 0; i < 3; i++) { const a = t * 6 + i * 2.1; ctx.beginPath(); ctx.arc(f.x - 6 + Math.cos(a) * 14, f.y - 40 + Math.sin(a) * 5, 3, 0, 7); ctx.fill(); ctx.stroke(); } }
-  if (f.hp < F.hp) { ctx.fillStyle = 'rgba(74,59,50,.3)'; ctx.fillRect(f.x - 16, f.y - 44, 32, 5); ctx.fillStyle = '#e8743b'; ctx.fillRect(f.x - 16, f.y - 44, 32 * Math.max(0, f.hp / F.hp), 5); }
+  const MH = f.mhp || F.hp; if (f.hp < MH) { ctx.fillStyle = 'rgba(74,59,50,.3)'; ctx.fillRect(f.x - 16, f.y - 44, 32, 5); ctx.fillStyle = '#e8743b'; ctx.fillRect(f.x - 16, f.y - 44, 32 * Math.max(0, f.hp / MH), 5); }
 }
 function drawFish(x, y, s, rot, col) {
   ctx.save(); ctx.translate(x, y); ctx.rotate(rot || 0); ctx.scale(s, s); ink(2.5);
@@ -397,14 +476,15 @@ function drawParasol(x, y) {
 }
 function draw(now) {
   const t = now / 1000;
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
-  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(bgShade, 0, 0); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const sk = shake > 0 && !matchMedia('(prefers-reduced-motion: reduce)').matches ? shake * 22 : 0, sx0 = (Math.random() - .5) * sk, sy0 = (Math.random() - .5) * sk;
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#245e50'; ctx.fillRect(0, 0, cv.width, cv.height);
+  ctx.setTransform(1, 0, 0, 1, sx0 * dpr, sy0 * dpr); ctx.drawImage(bgShade, 0, 0); ctx.setTransform(dpr, 0, 0, dpr, sx0 * dpr, sy0 * dpr); ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
   // sun band
   const o0 = rowOff(-0.5), o1 = rowOff(4.5);
   ctx.save(); ctx.beginPath(); ctx.rect(BX, BY, BW, BH); ctx.clip();
   ctx.save(); ctx.beginPath();
   ctx.moveTo(sunL + o0, BY); ctx.lineTo(sunL + o0 + SUNW, BY); ctx.lineTo(sunL + o1 + SUNW, BY + BH); ctx.lineTo(sunL + o1, BY + BH); ctx.closePath(); ctx.clip();
-  ctx.globalAlpha = overcast ? .22 : 1; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(bgSun, 0, 0); ctx.restore();
+  ctx.globalAlpha = overcast ? .22 : 1; ctx.setTransform(1, 0, 0, 1, sx0 * dpr, sy0 * dpr); ctx.drawImage(bgSun, 0, 0); ctx.restore();
   if (!overcast) { ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(sunL + o0, BY); ctx.lineTo(sunL + o1, BY + BH); ctx.moveTo(sunL + o0 + SUNW, BY); ctx.lineTo(sunL + o1 + SUNW, BY + BH); ctx.stroke(); }
   ctx.fillStyle = 'rgba(255,255,255,.7)';
   for (let i = 0; i < 14; i++) { const u = (i * 0.618 + t * 0.03) % 1, v = (i * 0.37 + t * (0.02 + i * 0.002)) % 1; ctx.beginPath(); ctx.arc(sunL + rowOff(v * 5 - .5) + u * SUNW, BY + v * BH, 1.6, 0, 7); ctx.fill(); }
@@ -479,11 +559,14 @@ function draw(now) {
     }
     // heads-up for the lanes about to be entered, and for the evening rush
     for (const s of schedule) { if (s.t - time > 2.5) break; const y = BY + s.r * CELL + 44, k = 1 + Math.sin(t * 10) * .12; ink(3); ell(BX + BW + 30, y, 13 * k, 13 * k, '#ff8a6b'); ctx.fillStyle = '#fff'; ctx.font = '900 18px ' + FONT; ctx.textAlign = 'center'; ctx.fillText('!', BX + BW + 30, y + 6); }
-    const rushAt = DAYS[day].D * .82;
+    const rushAt = cfg(day).D * .82;
     if (time > rushAt - 3 && time < rushAt + 2) { ctx.font = '900 20px ' + FONT; ctx.textAlign = 'center'; const m = 'Evening rush!', w = ctx.measureText(m).width + 40; ctx.beginPath(); ctx.roundRect(BX + BW / 2 - w / 2, BY + 10, w, 38, 19); ctx.fillStyle = '#ff8a6b'; ctx.fill(); ink(3); ctx.stroke(); ctx.fillStyle = '#fff'; ctx.fillText(m, BX + BW / 2, BY + 36); }
     if (paused) { ctx.fillStyle = 'rgba(28,31,46,.62)'; ctx.fillRect(BX, BY, BW, BH); ctx.fillStyle = '#f4f1ea'; ctx.font = '900 30px ' + FONT; ctx.textAlign = 'center'; ctx.fillText('Paused', BX + BW / 2, BY + BH / 2); }
   }
+  if (isMoon() && state === 'play') { ctx.fillStyle = 'rgba(40,46,120,.34)'; ctx.fillRect(0, 96, W, H - 96); }
+  if (comboT > 0 && combo >= 2) { ctx.font = '900 18px ' + FONT; ctx.textAlign = 'center'; ctx.lineWidth = 5; ctx.strokeStyle = '#fff'; const m = 'combo x' + combo; ctx.globalAlpha = Math.min(1, comboT * 2); ctx.strokeText(m, BX + BW / 2, BY + BH - 14); ctx.fillStyle = '#e8743b'; ctx.fillText(m, BX + BW / 2, BY + BH - 14); ctx.globalAlpha = 1; }
   // HUD
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.textAlign = 'left'; ctx.fillStyle = '#262a3d'; ctx.fillRect(0, 0, W, 96);
   ctx.beginPath(); ctx.roundRect(16, 26, 132, 44, 22); ctx.fillStyle = '#353a55'; ctx.fill();
   drawFish(40, 48, 1.25, 0, '#9fd0ee'); ctx.fillStyle = '#ffffff'; ctx.font = '900 24px ' + FONT; ctx.fillText(String(Math.floor(treats)), 68, 57);
@@ -524,9 +607,9 @@ function draw(now) {
     ctx.restore();
   }
   // day clock
-  const D = DAYS[day].D, p = Math.min(1, time / D), x0 = 676, x1 = 934;
-  ctx.font = '900 14px ' + FONT; ctx.fillStyle = '#f4f1ea'; ctx.fillText('Day ' + (day + 1) + ' of ' + DAYS.length, x0, 30);
-  ctx.textAlign = 'right'; ctx.font = '700 12px ' + FONT; ctx.fillText(p < .34 ? 'morning' : p < .7 ? 'afternoon' : 'evening', x1, 30); ctx.textAlign = 'left';
+  const D = cfg(day).D, p = Math.min(1, time / D), x0 = 676, x1 = 934;
+  ctx.font = '900 14px ' + FONT; ctx.fillStyle = '#f4f1ea'; ctx.fillText(isMoon() ? 'Moonlight night ' + (day - MOON + 1) + (moonBest ? '  (best ' + moonBest + ')' : '') : 'Day ' + (day + 1) + ' of ' + DAYS.length, x0, 30);
+  ctx.textAlign = 'right'; ctx.font = '700 12px ' + FONT; ctx.fillText(isMoon() ? (p < .5 ? 'dusk' : 'midnight') : p < .34 ? 'morning' : p < .7 ? 'afternoon' : 'evening', x1, 30); ctx.textAlign = 'left';
   ctx.lineCap = 'round'; ctx.lineWidth = 10; ctx.strokeStyle = '#3a3f58'; ctx.beginPath(); ctx.moveTo(x0, 58); ctx.lineTo(x1, 58); ctx.stroke();
   ctx.strokeStyle = '#ffd15c'; ctx.beginPath(); ctx.moveTo(x0, 58); ctx.lineTo(x0 + (x1 - x0) * p, 58); ctx.stroke();
   const rush = x0 + (x1 - x0) * .82; ctx.lineWidth = 3; ctx.strokeStyle = '#ff7a59'; ctx.beginPath(); ctx.moveTo(rush, 48); ctx.lineTo(rush, 68); ctx.stroke(); ctx.fillStyle = '#a9adc4'; ctx.font = '700 11px ' + FONT; ctx.fillText('rush', rush - 12, 82);
@@ -552,6 +635,11 @@ day = 2;
 let saved = 0; try { saved = Math.max(0, Math.min(DAYS.length - 1, +localStorage.getItem('hinata-day') || 0)); } catch (e) {}
 if (saved > 0) { veilBtn.textContent = 'Continue from day ' + (saved + 1); veilAction = () => startDay(saved); veilAlt.hidden = false; }
 veilAlt.addEventListener('click', () => startDay(0));
+const soundBtn = document.getElementById('soundBtn');
+const syncSound = () => { soundBtn.textContent = muted ? 'Sound off' : 'Sound on'; soundBtn.setAttribute('aria-pressed', String(!muted)); };
+soundBtn.addEventListener('click', () => { muted = !muted; save('hinata-muted', muted); syncSound(); if (!muted) sfx.coin(1); });
+syncSound();
+if (stars.some(Boolean) || saved > 0) renderDays();
 const fuelDlg = document.getElementById('fuelDialog'); let fuelWasPaused = false;
 document.getElementById('fuelBtn').addEventListener('click', () => { fuelWasPaused = paused; paused = true; fuelDlg.showModal(); });
 document.getElementById('fuelClose').addEventListener('click', () => fuelDlg.close());
