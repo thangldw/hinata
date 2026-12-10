@@ -255,7 +255,8 @@ const cardRect = i => ({ x: 166 + i * 70, y: 10, w: 66, h: 76 });
 
 function collectNear(x, y) {
   for (const t of tokens) if (!t.got && Math.hypot(t.x - x, t.y - y) < 40) {
-    t.got = true; treats += t.v; floats.push({ x: t.x, y: t.y, text: '+' + t.v, life: 1 });
+    t.got = true; const gv = t.gold ? t.v * 4 : t.v; treats += gv; floats.push({ x: t.x, y: t.y, text: (t.gold ? 'Golden! +' : '+') + gv, life: t.gold ? 1.6 : 1 });
+    if (t.gold) { album.golden = (album.golden || 0) + 1; [784, 988, 1319].forEach((f, i) => setTimeout(() => beep(f, .16, 'triangle', .06), i * 70)); puff(t.x, t.y, '#ffd15c'); puff(t.x, t.y, '#fff3c4'); }
     combo = comboT > 0 ? combo + 1 : 1; comboT = 1.6; sfx.coin(combo);
     if (combo >= 3) { const b = 5 * combo; treats += b; floats.push({ x: t.x, y: t.y - 22, text: 'Combo x' + combo + ' +' + b, life: 1.2 }); }
   }
@@ -315,7 +316,7 @@ function update(dt) {
     c.alert = !c.asleep && lane.length > 0;
     if (c.asleep) {
       c.prod -= dt;
-      if (c.prod <= 0) { c.prod = K.rate; tokens.push({ x: c.x + (Math.random() - .5) * 30, y: c.y - 30, life: 5, v: K.val, ph: Math.random() * 6 }); }
+      if (c.prod <= 0) { c.prod = K.rate; tokens.push({ x: c.x + (Math.random() - .5) * 30, y: c.y - 30, life: 5, v: K.val, ph: Math.random() * 6, gold: Math.random() < 1 / 15 }); }
       if (c.kind === 'daifuku') c.hp = Math.min(K.hp, c.hp + 15 * dt);
       continue;
     }
@@ -561,7 +562,7 @@ function draw(now) {
       if (s.pierce) { ink(3); ell(s.x, s.y, 12, 12, '#ffe9a8'); continue; }
       ink(2.5); ell(s.x, s.y, 8, 8, '#d9c2a0'); ctx.beginPath(); ctx.arc(s.x, s.y, 4, t * 9, t * 9 + 4); ctx.stroke(); }
   }
-  for (const k of tokens) { const y = k.y + Math.sin(t * 4 + k.ph) * 3; ctx.globalAlpha = Math.min(1, k.life / 2); ctx.fillStyle = 'rgba(255,255,255,.75)'; const fs = k.v >= 60 ? 1.55 : k.v >= 35 ? 1.15 : .85; ctx.beginPath(); ctx.arc(k.x, y, 17 * fs, 0, 7); ctx.fill(); drawFish(k.x - 3 * fs, y, fs, -.3, '#9fd0ee'); ctx.globalAlpha = 1; }
+  for (const k of tokens) { const y = k.y + Math.sin(t * 4 + k.ph) * 3; ctx.globalAlpha = Math.min(1, k.life / 2); ctx.fillStyle = 'rgba(255,255,255,.75)'; const fs = k.v >= 60 ? 1.55 : k.v >= 35 ? 1.15 : .85; if (k.gold) { ctx.fillStyle = 'rgba(255,214,92,' + (.55 + .3 * Math.sin(t * 8 + k.ph)) + ')'; } ctx.beginPath(); ctx.arc(k.x, y, 17 * fs * (k.gold ? 1.15 : 1), 0, 7); ctx.fill(); drawFish(k.x - 3 * fs, y, fs, -.3, k.gold ? '#f2b415' : '#9fd0ee'); if (k.gold) { ctx.fillStyle = '#fff'; for (let j = 0; j < 3; j++) { const a = t * 3 + j * 2.1 + k.ph; ctx.fillRect(k.x + Math.cos(a) * 22 * fs - 1.5, y + Math.sin(a) * 22 * fs - 1.5, 3, 3); } } ctx.globalAlpha = 1; }
   for (const p of puffs) { ctx.globalAlpha = Math.max(0, p.life / .6); ctx.fillStyle = p.col; ctx.beginPath(); ctx.arc(p.x, p.y, 5, 0, 7); ctx.fill(); } ctx.globalAlpha = 1;
   for (const g of rings) { const u = 1 - g.life / .5; ctx.globalAlpha = 1 - u; ctx.strokeStyle = '#fff'; ctx.lineWidth = 6; ctx.beginPath(); ctx.ellipse(g.x + u * 70, g.y, 20 + u * 90, 30 + u * 14, 0, -1.2, 1.2); ctx.stroke(); } ctx.globalAlpha = 1;
   ctx.font = '900 16px ' + FONT; ctx.textAlign = 'center';
@@ -699,7 +700,7 @@ function renderAlbum() {
     const info = document.createElement('small'); info.textContent = n ? BIO[k] + ' Shooed ' + n + '×.' : 'Not met yet.';
     d.append(name, info); albumGrid.append(d);
   }
-  document.getElementById('albumCount').textContent = met + '/' + total + (album.pats ? ' \u00b7 ' + album.pats + ' pats' : '');
+  document.getElementById('albumCount').textContent = met + '/' + total + (album.pats ? ' \u00b7 ' + album.pats + ' pats' : '') + (album.golden ? ' \u00b7 ' + album.golden + ' golden fish' : '');
 }
 // ---------- photo mode: the current frame with a polaroid border and caption, saved as PNG ----------
 document.getElementById('photoBtn').addEventListener('click', () => {
