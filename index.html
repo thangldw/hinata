@@ -496,6 +496,29 @@ function drawParasol(x, y) {
   ctx.fillStyle = '#e8743b'; ctx.fill(); ctx.stroke();
   ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x, y - 57); ctx.lineTo(x - 13, y - 38); ctx.moveTo(x, y - 57); ctx.lineTo(x + 13, y - 38); ctx.stroke();
 }
+// ---------- seasons: ambient particles by calendar month (snow, petals, fireflies, leaves) ----------
+const SEASON = (m => m === 11 || m <= 1 ? 'snow' : m <= 4 ? 'petal' : m <= 7 ? 'firefly' : 'leaf')(new Date().getMonth());
+const AMB = Array.from({ length: 34 }, (_, i) => ({ x: Math.random() * 960, y: Math.random() * 540, s: .6 + Math.random() * .8, p: Math.random() * 6.28, i }));
+function drawSeason(t) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  for (const a of AMB) {
+    const ph = a.p + t * .001 * a.s;
+    let x, y;
+    if (SEASON === 'firefly') {
+      x = a.x + Math.sin(ph) * 30; y = a.y + Math.cos(ph * 1.3) * 20;
+      const glow = .35 + .35 * Math.sin(ph * 3);
+      ctx.fillStyle = 'rgba(255,240,140,' + glow + ')'; ctx.beginPath(); ctx.arc(x, y, 2.4 * a.s + 1, 0, 6.28); ctx.fill();
+      continue;
+    }
+    const fall = SEASON === 'snow' ? 28 : 40;
+    y = (a.y + t * .001 * fall * a.s) % 560 - 10; x = (a.x + Math.sin(ph) * 24 + 960) % 960;
+    ctx.save(); ctx.translate(x, y); ctx.rotate(ph);
+    if (SEASON === 'snow') { ctx.fillStyle = 'rgba(120,150,190,.35)'; ctx.beginPath(); ctx.arc(.6, .8, 3 * a.s + .8, 0, 6.28); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,.92)'; ctx.beginPath(); ctx.arc(0, 0, 2.8 * a.s + .8, 0, 6.28); ctx.fill(); }
+    else if (SEASON === 'petal') { ctx.fillStyle = 'rgba(255,183,205,.85)'; ctx.beginPath(); ctx.ellipse(0, 0, 4.5 * a.s, 2.6 * a.s, 0, 0, 6.28); ctx.fill(); }
+    else { ctx.fillStyle = a.i % 2 ? 'rgba(232,140,60,.85)' : 'rgba(200,90,40,.85)'; ctx.beginPath(); ctx.moveTo(0, -5 * a.s); ctx.quadraticCurveTo(5 * a.s, 0, 0, 5 * a.s); ctx.quadraticCurveTo(-5 * a.s, 0, 0, -5 * a.s); ctx.fill(); }
+    ctx.restore();
+  }
+}
 function draw(now) {
   const t = now / 1000;
   const sk = shake > 0 && !matchMedia('(prefers-reduced-motion: reduce)').matches ? shake * 22 : 0, sx0 = (Math.random() - .5) * sk, sy0 = (Math.random() - .5) * sk;
@@ -587,6 +610,7 @@ function draw(now) {
   }
   if (isMoon() && state === 'play') { ctx.fillStyle = 'rgba(40,46,120,.34)'; ctx.fillRect(0, 96, W, H - 96); }
   if (comboT > 0 && combo >= 2) { ctx.font = '900 18px ' + FONT; ctx.textAlign = 'center'; ctx.lineWidth = 5; ctx.strokeStyle = '#fff'; const m = 'combo x' + combo; ctx.globalAlpha = Math.min(1, comboT * 2); ctx.strokeText(m, BX + BW / 2, BY + BH - 14); ctx.fillStyle = '#e8743b'; ctx.fillText(m, BX + BW / 2, BY + BH - 14); ctx.globalAlpha = 1; }
+  drawSeason(now || performance.now());
   // HUD
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   if (flash > 0) { ctx.fillStyle = 'rgba(255,255,255,' + flash + ')'; ctx.fillRect(0, 0, W, H); flash = Math.max(0, flash - .05); }
