@@ -29,7 +29,13 @@ Cards unlocked per day: 2 / 3 / 4 / 5 / 5.
 ## Days
 Five days, day length 90 / 110 / 130 / 140 / 150 s, starting fish 150 / 150 / 175 / 175 / 200. A "rush" marker on the progress bar sits at 82% of the day. From day 3, clouds pass over the garden (about 7 s each, warned 3 s ahead) and switch the sun off.
 
+## Stars and day select
+Finishing a day awards stars for the drying fish still on the rack: 5 fish = 3 stars, 4 = 2, 3 = 1. Best stars per day are kept in `localStorage` (`hinata-stars`), and the title and end-of-day cards show a day picker for every unlocked day.
+
+## Moonlight (endless)
+Clearing day 5 unlocks Moonlight, an endless night shift with all five cats. Night *n* (from 0) lasts `150 + 12n` s, spawns faster (`i0 = max(2.6, 4.4 - 0.25n)`, `i1 = max(1.2, 2 - 0.12n)`), starts with `200 + 25n` fish, and gives every foe `1 + 0.18n` times its HP. The run ends when three fish are stolen; the best night reached is stored as `hinata-moon-best`.
+
 ## Economy
-Fish tokens credit automatically after 5 s. Passive drip: 25 fish every 10 s. Parasol: 25 fish, 6 s cooldown. Shoo refunds half the cat's cost.
+Collecting fish tokens by hand within 1.6 s of each other builds a combo; from the third token on, each one pays an extra `5 x combo` fish. Fish tokens credit automatically after 5 s. Passive drip: 25 fish every 10 s. Parasol: 25 fish, 6 s cooldown. Shoo refunds half the cat's cost.
 
 Values mirror the constants `KIND`, `FOE` and `DAYS` in `index.html`; if they differ, the code wins.
