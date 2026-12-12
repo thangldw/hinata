@@ -80,25 +80,86 @@ button.album-card { cursor: pointer; } button.album-card:hover { border-color: v
 @keyframes heart { from { transform: translate(-50%, 0) scale(.6); opacity: 1; } to { transform: translate(-50%, -46px) scale(1.3); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .album-card .heart { animation: none; opacity: 0; } }
 .rules { margin: 0; font-size: .9rem; font-weight: 600; color: var(--dim); line-height: 1.6; }
+/* Intro: three short steps instead of a paragraph. */
+.steps { margin: 0; padding: 0; list-style: none; counter-reset: step; display: flex; flex-direction: column; gap: 8px; max-width: 46ch; text-align: left; font-weight: 700; font-size: clamp(.86rem, 2.2vw, 1rem); line-height: 1.4; }
+.steps li { counter-increment: step; display: flex; gap: 10px; align-items: baseline; }
+.steps li::before { content: counter(step); flex: none; width: 1.6em; height: 1.6em; border-radius: 50%; display: inline-grid; place-items: center; background: var(--accent); color: var(--accent-ink); font-weight: 900; font-size: .85em; }
+/* Menu: on small screens Pause, Speed, Sound, Photo, Album and Support move into one sheet. */
+.menu-btn { display: none; }
+.menu-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.menu-grid button { width: 100%; padding: 10px 12px; }
+.menu-grid .wide { grid-column: 1 / -1; }
+.menu-help summary { cursor: pointer; font-weight: 800; padding: 6px 0; }
+.menu-help .rules { margin-top: 6px; font-size: .85rem; }
+.rotate-hint { display: none; }
+@media (pointer: coarse) { .keys { display: none; } }
+@media (max-width: 720px), (orientation: landscape) and (max-height: 560px) {
+  .bar > .mini:not(.menu-btn), .bar > .fuel, .tag { display: none; }
+  .menu-btn { display: inline-block; margin-left: auto; }
+}
+@media (max-width: 720px) {
+  body { padding-left: max(8px, env(safe-area-inset-left, 0px)); padding-right: max(8px, env(safe-area-inset-right, 0px)); padding-block: 10px; }
+  .wrap { gap: 10px; }
+  h1 { font-size: 1.15rem; }
+  .stage { border-radius: 12px; }
+}
+@media (orientation: portrait) and (max-width: 600px) {
+  .rotate-hint { display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 14px; border-radius: 12px; background: var(--panel); border: 1px solid var(--edge); font-size: .85rem; font-weight: 700; color: var(--dim); }
+  .rotate-hint[hidden] { display: none; }
+  .rotate-hint span { flex: 1; }
+  .rotate-hint button { min-height: 36px; padding: 4px 14px; font-size: .8rem; }
+}
+/* Phone held sideways: the garden takes the full height, the title and menu sit in a narrow column beside it. */
+@media (orientation: landscape) and (max-height: 560px) {
+  body { padding-block: max(6px, env(safe-area-inset-top, 0px)) max(6px, env(safe-area-inset-bottom, 0px)); padding-left: max(8px, env(safe-area-inset-left, 0px)); padding-right: max(8px, env(safe-area-inset-right, 0px)); }
+  .wrap { max-width: none; height: 100%; flex-direction: row; align-items: center; justify-content: center; gap: 10px; }
+  .bar { flex-direction: column; flex-wrap: nowrap; gap: 12px; width: 64px; }
+  .bar h1 { writing-mode: vertical-rl; font-size: 1rem; letter-spacing: .2em; }
+  .bar h1 span { margin: 0 0 8px; }
+  .menu-btn { margin: 0; padding: 6px 10px; }
+  .stage { flex: none; width: auto; height: min(100%, calc((100vw - 100px) * 9 / 16)); border-radius: 12px; }
+  .rules, .rotate-hint { display: none; }
+}
 </style>
 </head>
 <body>
 <div class="wrap">
-  <div class="bar"><h1><span>日向</span>HINATA</h1><div class="tag">Cats in the sun nap and earn fish. Cats in the shade stay awake and guard.</div><button class="mini" id="pauseBtn" type="button">Pause</button><button class="mini" id="speedBtn" type="button">Speed x1</button><button class="mini" id="soundBtn" type="button" aria-pressed="true">Sound on</button><button class="mini" id="photoBtn" type="button" title="Save a photo of the veranda">Photo</button><button class="mini" id="albumBtn" type="button" aria-haspopup="dialog">Album</button><button class="fuel" id="fuelBtn" type="button" aria-haspopup="dialog">Fuel my next build</button></div>
+  <div class="bar"><h1><span>日向</span>HINATA</h1><div class="tag">Cats in the sun nap and earn fish. Cats in the shade stay awake and guard.</div><button class="mini" id="pauseBtn" type="button">Pause</button><button class="mini" id="speedBtn" type="button">Speed x1</button><button class="mini" id="soundBtn" type="button" aria-pressed="true">Sound on</button><button class="mini" id="photoBtn" type="button" title="Save a photo of the veranda">Photo</button><button class="mini" id="albumBtn" type="button" aria-haspopup="dialog">Album</button><button class="fuel" id="fuelBtn" type="button" aria-haspopup="dialog">Fuel my next build</button><button class="mini menu-btn" id="menuBtn" type="button" aria-haspopup="dialog" aria-controls="menuDialog">Menu</button></div>
+  <div class="rotate-hint" id="rotateHint" hidden><span>Turn your phone sideways for bigger squares.</span><button class="mini" id="rotateClose" type="button">Got it</button></div>
   <div class="stage">
     <canvas id="game" width="960" height="540" aria-label="Hinata game board"></canvas>
     <div class="veil" id="veil">
       <div class="stars" id="veilStars" hidden></div>
       <h2 id="veilTitle">Guard the drying fish</h2>
-      <p id="veilText">Pick a cat card, then tap a square to place it. The band of sunlight drifts across the garden through the day. A cat sitting in it falls asleep and purrs out fish; sweep over the fish to grab them early, or they float to you after a few seconds. A little fish also arrives on its own. A cat in the shade wakes up and fights. Lose three of the five drying fish and the day is over.</p>
+      <ol class="steps" id="veilSteps">
+        <li>Pick a cat card at the top.</li>
+        <li>Tap a sunny square. Cats in the sun nap and make fish; cats in the shade wake up and guard.</li>
+        <li>Sweep over the fish to collect them. Lose three of the five drying fish and the day ends.</li>
+      </ol>
+      <p id="veilText" hidden></p>
       <button id="veilBtn" type="button">Start the morning</button>
       <button id="veilAlt" class="mini" type="button" hidden>Start from day 1</button>
       <div class="days" id="veilDays" hidden></div>
     </div>
   </div>
-  <p class="rules">Keys 1 to 5 pick a cat, 6 the parasol, 0 Shoo (sends a cat home for half its price). The sun moves away from the house, so the squares that earn fish in the morning become your guard posts by evening. A cat that wakes from a nap saves up one special move (the gold star) and uses it on the next intruder in its lane; the longer the nap, the stronger the move. Sweep up fish quickly for a combo bonus. Each day earns up to three stars for the fish you keep; clear day 5 to unlock Moonlight, an endless night shift.</p>
+  <p class="rules" id="rules"><span class="keys">Keys 1 to 5 pick a cat, 6 the parasol, 0 Shoo. </span>Shoo sends a cat home for half its price. The sun moves away from the house, so the squares that earn fish in the morning become your guard posts by evening. A cat that wakes from a nap saves up one special move (the gold star) and uses it on the next intruder in its lane; the longer the nap, the stronger the move. Sweep up fish quickly for a combo bonus. Each day earns up to three stars for the fish you keep; clear day 5 to unlock Moonlight, an endless night shift.</p>
 </div>
 
+<dialog class="fuel-dialog" id="menuDialog" aria-labelledby="menuTitle">
+  <div class="fuel-shell">
+    <button class="fuel-close" id="menuClose" type="button" aria-label="Close">&times;</button>
+    <h2 id="menuTitle">Paused</h2>
+    <div class="menu-grid">
+      <button class="wide" id="menuResume" type="button">Resume</button>
+      <button class="mini" id="menuSpeed" type="button">Speed x1</button>
+      <button class="mini" id="menuSound" type="button">Sound on</button>
+      <button class="mini" id="menuPhoto" type="button">Photo</button>
+      <button class="mini" id="menuAlbum" type="button">Album</button>
+      <button class="fuel wide" id="menuFuel" type="button">Fuel my next build</button>
+    </div>
+    <details class="menu-help"><summary>How to play</summary><p class="rules" id="menuRules"></p></details>
+  </div>
+</dialog>
 <dialog class="fuel-dialog album" id="albumDialog" aria-labelledby="albumTitle">
   <div class="fuel-shell">
     <button class="fuel-close" id="albumClose" type="button" aria-label="Close">&times;</button>
@@ -222,7 +283,7 @@ let speed = 1, paused = false;
 const pauseBtn = document.getElementById('pauseBtn'), speedBtn = document.getElementById('speedBtn');
 pauseBtn.addEventListener('click', () => { paused = !paused; pauseBtn.textContent = paused ? 'Resume' : 'Pause'; });
 speedBtn.addEventListener('click', () => { speed = speed === 1 ? 2 : 1; speedBtn.textContent = 'Speed x' + speed; });
-const veilStars = document.getElementById('veilStars'), veilDays = document.getElementById('veilDays');
+const veilStars = document.getElementById('veilStars'), veilDays = document.getElementById('veilDays'), veilSteps = document.getElementById('veilSteps');
 function renderDays() {
   veilDays.textContent = '';
   let reached = 0; try { reached = +localStorage.getItem('hinata-day') || 0; } catch (e) {}
@@ -240,7 +301,7 @@ function renderDays() {
 }
 function show(title, text, btn, action, got) {
   save('hinata-album', album);
-  veilAlt.hidden = true; veilTitle.textContent = title; veilText.textContent = text; veilBtn.textContent = btn; veilAction = action; veil.hidden = false;
+  veilAlt.hidden = true; veilSteps.hidden = true; veilText.hidden = false; veilTitle.textContent = title; veilText.textContent = text; veilBtn.textContent = btn; veilAction = action; veil.hidden = false;
   veilStars.textContent = '';
   if (got) { for (let i = 0; i < 3; i++) { const sp = document.createElement('span'); sp.textContent = '\u2605'; if (i < got) sp.className = 'on'; veilStars.append(sp); } veilStars.setAttribute('aria-label', got + ' of 3 stars'); }
   veilStars.hidden = !got; renderDays();
@@ -762,6 +823,25 @@ document.getElementById('fuelBtn').addEventListener('click', () => { fuelWasPaus
 document.getElementById('fuelClose').addEventListener('click', () => fuelDlg.close());
 fuelDlg.addEventListener('click', e => { if (e.target === fuelDlg) fuelDlg.close(); });
 fuelDlg.addEventListener('close', () => { paused = fuelWasPaused; });
+// Small-screen menu: proxies the header buttons so their state logic stays in one place.
+const menuDlg = document.getElementById('menuDialog'), menuSpeed = document.getElementById('menuSpeed'), menuSound = document.getElementById('menuSound'); let menuWasPaused = false;
+const syncMenu = () => { menuSpeed.textContent = speedBtn.textContent; menuSound.textContent = soundBtn.textContent; menuSound.setAttribute('aria-pressed', soundBtn.getAttribute('aria-pressed')); };
+document.getElementById('menuRules').innerHTML = document.getElementById('rules').innerHTML;
+document.getElementById('menuBtn').addEventListener('click', () => { menuWasPaused = paused; paused = true; syncMenu(); menuDlg.showModal(); });
+menuDlg.addEventListener('close', () => { paused = menuWasPaused; pauseBtn.textContent = paused ? 'Resume' : 'Pause'; });
+menuDlg.addEventListener('click', e => { if (e.target === menuDlg) menuDlg.close(); });
+document.getElementById('menuClose').addEventListener('click', () => menuDlg.close());
+document.getElementById('menuResume').addEventListener('click', () => { menuWasPaused = false; menuDlg.close(); });
+menuSpeed.addEventListener('click', () => { speedBtn.click(); syncMenu(); });
+menuSound.addEventListener('click', () => { soundBtn.click(); syncMenu(); });
+const fromMenu = id => () => { menuDlg.close(); document.getElementById(id).click(); };
+document.getElementById('menuPhoto').addEventListener('click', fromMenu('photoBtn'));
+document.getElementById('menuAlbum').addEventListener('click', fromMenu('albumBtn'));
+document.getElementById('menuFuel').addEventListener('click', fromMenu('fuelBtn'));
+const rotateHint = document.getElementById('rotateHint');
+let rotateSeen = false; try { rotateSeen = localStorage.getItem('hinata-rotate-seen') === '1'; } catch (e) {}
+rotateHint.hidden = rotateSeen;
+document.getElementById('rotateClose').addEventListener('click', () => { rotateHint.hidden = true; try { localStorage.setItem('hinata-rotate-seen', '1'); } catch (e) {} });
 requestAnimationFrame(frame);
 })();
 </script>
