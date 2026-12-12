@@ -20,19 +20,22 @@ A cat lane-defense game for the browser, built around a drifting sunbeam. Cats n
 | Input | Action |
 |---|---|
 | `1`–`5` or click a card | Pick a cat, then click a tile to place it |
-| `6` | Parasol (25 fish): shade a tile |
+| `6` | Parasol (25 fish, from day 2): shade a tile |
 | `0` | Shoo: send a cat home and refund half its cost |
 | Click a fish token | Collect it early (tokens auto-credit after 5 s) |
+| Pause, Speed, Sound buttons | Pause, toggle 2× speed, mute |
 
 Losing three of the five drying fish ends the day.
 
 ## Running locally
 
-Single-file HTML and Canvas 2D: no build step and no dependencies. Open `index.html` in a browser, or serve the folder:
+Single-file HTML and Canvas 2D: no build step and no packages to install. The Nunito and Zen Maru Gothic fonts load from Google Fonts and the support QR images from `thangldw.github.io/assets/`; offline, the game still runs with fallback fonts. Open `index.html` in a browser, or serve the folder:
 
 ```sh
 python3 -m http.server
 ```
+
+then open http://localhost:8000/.
 
 Progress is stored in `localStorage` under `hinata-day`, `hinata-stars`, `hinata-moon-best`, `hinata-muted` and `hinata-album`.
 
@@ -48,4 +51,4 @@ There is no automated test suite; [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) des
 
 ## Release
 
-Served by GitHub Pages from the root of `main`. Versions are git tags (latest: `v0.7.0`).
+Served by GitHub Pages from the root of `main`. Versions are git tags (latest: `v0.7.0`; not every version was tagged).
