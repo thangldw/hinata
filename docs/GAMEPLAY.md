@@ -4,6 +4,7 @@
 A skewed band of sunlight, 4 tiles wide, sweeps across the 9x5 garden over each day (5 tiles of travel). A tile is *sunny* when the band covers it, it is not under a parasol, and no cloud is overhead.
 - Cat in sun: falls asleep and produces fish tokens.
 - Cat in shade: awake, attacks foes in its lane.
+- Dashed lines show where the band will be in 10 s, and the placement hint says when a square will fall asleep or wake soon (clouds aside).
 - A cat that napped for more than 3 s and then loses the sun gets a wake-up move: it charges `min(2, 0.5 + nap/20)` and fires it at the next foe in its lane.
 
 ## Cats
@@ -34,6 +35,9 @@ Finishing a day awards stars for the drying fish still on the rack: 5 fish = 3 s
 
 ## Moonlight (endless)
 Clearing day 5 unlocks Moonlight, an endless night shift with all five cats. Night *n* (from 0) lasts `150 + 12n` s, spawns faster (`i0 = max(2.6, 4.4 - 0.25n)`, `i1 = max(1.2, 2 - 0.12n)`), starts with `200 + 25n` fish, and gives every foe `1 + 0.18n` times its HP. The run ends when three fish are stolen; the best night reached is stored as `hinata-moon-best`.
+
+## Daily garden
+The Daily button plays day 4's rules (four cats, parasols, clouds, tanuki and moles) with spawns, lanes and clouds drawn from a generator seeded by the local date, so everyone gets the same garden on the same day and a new one at midnight. It does not touch day stars or progress; the best result of the day (stars, then intruders shooed) is kept in `hinata-daily`.
 
 ## Album
 The Album button lists the five cats and five visitors. A cat appears once you have placed it, a visitor once you have shooed one; lifetime counts and pats are stored in `hinata-album` (saved at the end of each day and when the album closes).
