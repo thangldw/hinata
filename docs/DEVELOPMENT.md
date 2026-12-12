@@ -16,3 +16,10 @@ There is no test suite. Changes were checked with headless Chrome (Playwright): 
 
 ## Support dialog
 The "Fuel my next build" button opens a `<dialog>` with QR images hotlinked from `https://thangldw.github.io/assets/`. The game pauses while it is open.
+
+## Small screens
+- At 720 px wide or less, and on phones held sideways (landscape, height 560 px or less), the header buttons collapse into one Menu button. The menu is a `<dialog>` that pauses the game and proxies the header buttons (`speedBtn`, `soundBtn`, `photoBtn`, `albumBtn`, `fuelBtn`), so their logic stays in one place.
+- Phones held sideways get a row layout: the title and Menu sit in a 64 px column, and the garden takes the full height (about 58 px squares on an 844x390 screen).
+- Phones held upright show a dismissible hint to turn sideways (`hinata-rotate-seen` in localStorage).
+- The key-binding sentence is wrapped in `.keys` and hidden on `pointer: coarse` devices.
+- The intro shows three numbered steps (`#veilSteps`); end-of-day screens hide them and use `#veilText`.
