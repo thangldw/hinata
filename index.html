@@ -58,6 +58,13 @@ button:focus-visible { outline: 3px solid var(--text); outline-offset: 3px; }
 .fuel-grid .qr { width: 100%; aspect-ratio: 1; background: #fff; border-radius: 12px; overflow: hidden; }
 .fuel-grid img { display: block; width: 100%; height: 100%; object-fit: cover; }
 @media (max-width: 380px) { .fuel-grid { grid-template-columns: 1fr; } }
+.fuel-link { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 44px; border-radius: 12px; background: var(--accent); color: var(--accent-ink); font-weight: 800; text-decoration: none; }
+.fuel-save { display: flex; align-items: center; justify-content: center; min-height: 44px; color: var(--accent); font-size: .85rem; font-weight: 700; text-underline-offset: 3px; }
+.fuel-kicker { margin: 0; padding-right: 40px; color: var(--accent); font-size: .85rem; font-weight: 800; }
+.fuel-mute { align-self: center; min-height: 44px; padding: 4px 10px; background: transparent; color: var(--dim); border: 0; box-shadow: none; font-size: .85rem; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.fuel-kicker[hidden], .fuel-mute[hidden] { display: none; }
+/* A phone cannot scan a QR on its own screen: keep the Ko-fi button, hide its QR. */
+@media (max-width: 680px), (hover: none) and (pointer: coarse) { .fuel-kofi .qr { display: none; } }
 .stars { display: flex; gap: 6px; font-size: clamp(1.6rem, 5vw, 2.4rem); line-height: 1; }
 .stars span { color: #4a4f6c; transform: scale(.4); opacity: 0; animation: starpop .45s cubic-bezier(.3,1.6,.5,1) forwards; }
 .stars span.on { color: #ffd15c; text-shadow: 0 0 14px rgba(255,209,92,.7); }
@@ -110,12 +117,14 @@ button.album-card { cursor: pointer; } button.album-card:hover { border-color: v
 <dialog class="fuel-dialog" id="fuelDialog" aria-labelledby="fuelTitle">
   <div class="fuel-shell">
     <button class="fuel-close" id="fuelClose" type="button" aria-label="Close">&times;</button>
+    <p class="fuel-kicker" id="fuelKicker" hidden>Nice work!</p>
     <h2 id="fuelTitle">Enjoying Hinata? <span>Fuel my next build.</span></h2>
     <p>Help cover AI credits and hosting so I can keep making free games and apps.</p>
     <div class="fuel-grid">
-      <figure><span class="qr"><img src="https://thangldw.github.io/assets/support-kofi.png" alt="Ko-fi QR code" loading="lazy" width="220" height="220"></span><figcaption>Global</figcaption></figure>
-      <figure><span class="qr"><img src="https://thangldw.github.io/assets/support-shopeepay.jpg" alt="ShopeePay QR code" loading="lazy" width="220" height="220"></span><figcaption>Vietnam</figcaption></figure>
+      <figure class="fuel-kofi"><span class="qr"><img src="https://thangldw.github.io/assets/support-kofi.png" alt="Ko-fi QR code" loading="lazy" width="220" height="220"></span><figcaption>Global</figcaption><a class="fuel-link" href="https://ko-fi.com/thangldw" target="_blank" rel="noopener noreferrer">Support on Ko-fi</a></figure>
+      <figure><span class="qr"><img src="https://thangldw.github.io/assets/support-shopeepay.jpg" alt="ShopeePay QR code" loading="lazy" width="220" height="220"></span><figcaption>Vietnam</figcaption><a class="fuel-save" href="https://thangldw.github.io/assets/support-shopeepay.jpg" target="_blank" rel="noopener noreferrer">Open QR image</a></figure>
     </div>
+    <button class="fuel-mute" id="fuelMute" type="button" hidden>Don't remind me</button>
   </div>
 </dialog>
 <script>
@@ -383,7 +392,7 @@ function update(dt) {
     return;
   }
   if (time > D && !schedule.length && !foes.length) {
-    state = 'over'; sfx.win();
+    state = 'over'; sfx.win(); setTimeout(promptFuel, 1500);
     const got = left === 5 ? 3 : left === 4 ? 2 : 1;
     if (isMoon()) { const n = day - MOON + 1; if (n > moonBest) { moonBest = n; save('hinata-moon-best', n); } show('Night ' + n + ' survived', left + ' of 5 fish safe, ' + shooed + ' intruders shooed. The next night is longer and the visitors are tougher.', 'Next night', () => startDay(day + 1), got); return; }
     const NEXT = ['Tomorrow the crows come: they hop over the first cat they meet. Daifuku joins you, a very round cat who blocks the lane and heals while napping. You also get parasols: one parasol keeps a square in the shade all day.', 'Tomorrow the tanuki arrive, slow and stubborn. Kuro joins you, a black cat who claws anything that comes close. Moles tunnel straight under any cat that is asleep, and passing clouds wake everyone up at once.', 'Tomorrow there are more of everything. Suzu joins you: her bell slows every intruder near her in the lane. Weasels sprint through shade but dawdle in the sun.', 'One last day. Everything comes at once, so bank fish early.'];
@@ -758,7 +767,17 @@ soundBtn.addEventListener('click', () => { muted = !muted; save('hinata-muted', 
 syncSound();
 if (stars.some(Boolean) || saved > 0) renderDays();
 const fuelDlg = document.getElementById('fuelDialog'); let fuelWasPaused = false;
-document.getElementById('fuelBtn').addEventListener('click', () => { fuelWasPaused = paused; paused = true; fuelDlg.showModal(); });
+const fuelKicker = document.getElementById('fuelKicker'), fuelMute = document.getElementById('fuelMute');
+function openFuel(prompted) { fuelKicker.hidden = fuelMute.hidden = !prompted; fuelWasPaused = paused; paused = true; fuelDlg.showModal(); }
+document.getElementById('fuelBtn').addEventListener('click', () => openFuel(false));
+fuelMute.addEventListener('click', () => { try { localStorage.setItem('thangldw-support:prompt-muted', '1'); } catch (e) {} fuelDlg.close(); });
+// After a won day, the support dialog may open at most once a day, unless the player asked not to be reminded. No analytics.
+function promptFuel() {
+  const d = new Date(), today = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  if (document.visibilityState === 'hidden' || document.querySelector('dialog[open]')) return;
+  try { if (localStorage.getItem('thangldw-support:prompt-muted') === '1' || localStorage.getItem('thangldw-support:last-prompt-day') === today) return; localStorage.setItem('thangldw-support:last-prompt-day', today); } catch (e) { return; }
+  openFuel(true);
+}
 document.getElementById('fuelClose').addEventListener('click', () => fuelDlg.close());
 fuelDlg.addEventListener('click', e => { if (e.target === fuelDlg) fuelDlg.close(); });
 fuelDlg.addEventListener('close', () => { paused = fuelWasPaused; });
