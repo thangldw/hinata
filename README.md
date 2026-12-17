@@ -22,6 +22,7 @@ A cat lane-defense game for the browser, built around a drifting sunbeam. Cats n
 | `1`–`5` or click a card | Pick a cat, then click a tile to place it |
 | `6` | Parasol (25 fish): shade a tile |
 | `0` | Shoo: send a cat home and refund half its cost |
+| Arrow keys, then `Enter` | Move a cursor over the garden and place the picked card there (`Esc` clears the pick) |
 | Click a fish token | Collect it early (tokens auto-credit after 5 s) |
 
 Losing three of the five drying fish ends the day.
@@ -34,7 +35,7 @@ Single-file HTML and Canvas 2D: no build step and no dependencies. Open `index.h
 python3 -m http.server
 ```
 
-Progress is stored in `localStorage` under `hinata-day`, `hinata-stars`, `hinata-moon-best`, `hinata-muted` and `hinata-album`.
+Progress is stored in `localStorage` under `hinata-day`, `hinata-stars`, `hinata-moon-best`, `hinata-muted`, `hinata-album` and `hinata-daily` (today's best daily garden).
 
 ## Project layout
 
