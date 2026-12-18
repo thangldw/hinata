@@ -1,52 +1,48 @@
 # Hinata (日向)
 
-A cat lane-defense game for the browser, built around a drifting sunbeam. Cats napping in the sun purr out fish; cats in the shade stay awake and guard the veranda. Protect the five drying fish for five days.
+A cat lane-defense game for the browser. A band of sunlight drifts across the garden: cats napping in the sun purr out fish, cats in the shade stay awake and guard the veranda. Keep at least three of the five drying fish safe for five days.
 
 **Play:** https://thangldw.github.io/hinata/
 
 ## Features
 
-- **Sun and shade:** a 4-tile band of sunlight sweeps across the 9×5 garden during each day. The tiles that earn fish in the morning become guard posts by evening. From day 3, passing clouds switch the sun off.
-- **Five cats, five intruders:** Kitten, Mike, Daifuku, Kuro and Suzu against mice, crows, tanuki, moles and weasels, each with its own behaviour. A cat that wakes from a nap saves up a special move for the next intruder in its lane.
-- **Five days plus Moonlight:** each day awards up to three stars and any unlocked day can be replayed. Clearing day 5 unlocks Moonlight, an endless night shift that gets longer and tougher every night, with a saved best.
-- **Fish economy:** collect fish tokens by hand for combo bonuses; about one token in fifteen is golden and pays four times its value when swept up by hand. A small drip of fish arrives every 10 s.
-- **Garden album:** portraits, bios and lifetime counts for every cat placed and every visitor shooed. With no card selected, tap a cat on the lawn to pet it.
-- **Photo:** saves the current veranda as a PNG with a polaroid border and caption.
-- **Seasons:** snow, cherry petals, fireflies or falling leaves according to the calendar (off when the system asks for reduced motion).
-- Synthesized sound effects (no audio files) with a mute toggle.
+- **Sun and shade:** a 4-tile sunbeam sweeps the 9×5 garden each day; from day 3, clouds can switch it off.
+- **Cats and intruders:** five cats (Kitten, Mike, Daifuku, Kuro, Suzu) against mice, crows, tanuki, moles and weasels. A cat waking from a nap stores a special move.
+- **Progression:** five days with up to three stars each, then Moonlight, an endless night mode with a saved best.
+- **Fish economy:** tap fish tokens early for combo bonuses; golden tokens pay four times. A parasol (25 fish) shades a tile; shooing a cat refunds half its cost.
+- **Extras:** garden album, photo export (PNG with a polaroid border), seasonal effects that respect reduced motion, synthesized sound with mute.
 
 ## Controls
 
 | Input | Action |
 |---|---|
-| `1`–`5` or click a card | Pick a cat, then click a tile to place it |
-| `6` | Parasol (25 fish): shade a tile |
-| `0` | Shoo: send a cat home and refund half its cost |
-| Arrow keys, then `Enter` | Move a cursor over the garden and place the picked card there (`Esc` clears the pick) |
-| Click a fish token | Collect it early (tokens auto-credit after 5 s) |
+| `1`–`5` or click a card | Pick a cat, then click a tile |
+| `6` | Parasol |
+| `0` | Shoo a cat |
+| Arrow keys, `Enter`, `Esc` | Move the cursor, place, clear the pick |
 
-Losing three of the five drying fish ends the day.
+On phones the header collapses into a Menu, and the game prefers landscape.
 
-## Running locally
+## Run locally
 
-Single-file HTML and Canvas 2D: no build step and no dependencies. Open `index.html` in a browser, or serve the folder:
+One `index.html` with Canvas 2D: no build step and no dependencies.
 
 ```sh
 python3 -m http.server
 ```
 
-Progress is stored in `localStorage` under `hinata-day`, `hinata-stars`, `hinata-moon-best`, `hinata-muted`, `hinata-album` and `hinata-daily` (today's best daily garden).
+Progress is kept in `localStorage` (keys prefixed `hinata-`).
 
-## Project layout
+## Layout
 
 ```
-index.html            The game: CSS, markup and one IIFE of game code
-docs/GAMEPLAY.md      Cats, foes, days, sunbeam and economy numbers
-docs/DEVELOPMENT.md   Code layout, tuning constants and how changes are checked
+index.html            Game: CSS, markup and game code
+docs/GAMEPLAY.md      Cats, foes, days and economy numbers
+docs/DEVELOPMENT.md   Code layout, tuning constants and manual checks
 ```
 
-There is no automated test suite; [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) describes how changes are checked.
+There is no automated test suite.
 
 ## Release
 
-Served by GitHub Pages from the root of `main`. Versions are git tags (latest: `v0.7.0`).
+Served by GitHub Pages from `main`. Versions are git tags (latest `v0.7.0`).
