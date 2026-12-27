@@ -1,0 +1,23 @@
+// Run with: node --test tests/
+const test = require('node:test'), assert = require('node:assert/strict'), S = require('../js/sim.js'), fs = require('fs'), path = require('path');
+const fresh = o => { const g = new S.Game(Object.assign({ day: 0, seed: 1 }, o)); g.schedule = []; g.treats = 999; return g; };
+const run = (g, s) => { for (let i = 0; i < s * 20; i++) g.update(.05); };
+
+test('cats nap in the sun, wake in the shade', () => { const g = fresh(); g.place('kitten', 2, 1); g.place('mike', 2, 8); g.update(.05); assert.equal(g.catAt(2, 1).asleep, true); assert.equal(g.catAt(2, 8).asleep, false); });
+test('a parasol keeps its square dark, a warm stone keeps it lit', () => { const g = fresh({ day: 10 }); g.place('parasol', 0, 6); assert.equal(g.sunny(0, 6), false); assert.equal(g.sunny(2, 1), true); g.overcast = true; assert.equal(g.sunny(2, 1), true); });
+test('every sun path stays on the board and both ends are as named', () => {
+  for (const m of ['out', 'home', 'swing', 'split']) for (let p = 0; p <= 1; p += .1) for (const b of S.beamsAt(m, p)) assert.ok(b.l >= S.BX - 1 && b.l + b.w <= S.BX + S.BW + 1, m + p);
+  assert.ok(S.beamsAt('home', 0)[0].l > S.beamsAt('home', 1)[0].l); assert.ok(Math.abs(S.beamsAt('swing', 0)[0].l - S.beamsAt('swing', 1)[0].l) < 1);
+});
+test('ponds, prices, cooldowns and taken squares block placing', () => { const g = fresh({ day: 5 }); assert.equal(g.why('mike', 1, 5), 'pond'); assert.ok(g.place('mike', 0, 0)); assert.equal(g.why('kuro', 0, 0), 'taken'); assert.equal(g.why('mike', 0, 1), 'cooling'); g.treats = 0; assert.equal(g.why('kuro', 0, 1), 'poor'); });
+test('the daily garden is the same for the same seed', () => { const a = new S.Game({ day: 3, seed: 42 }), b = new S.Game({ day: 3, seed: 42 }), c = new S.Game({ day: 3, seed: 43 }); assert.deepEqual(a.schedule, b.schedule); assert.deepEqual(a.clouds, b.clouds); assert.notDeepEqual(a.schedule, c.schedule); });
+test('a fox cannot be hit in the shade, only in the sun', () => { const g = fresh(); g.place('mike', 2, 0); g.cats[0].asleep = false; g.shade.add('2,0'); g.spawn('fox', 2, S.BX + 8 * S.CELL); run(g, 3); assert.equal(g.foes[0].hp, g.foes[0].mhp); assert.equal(g.foes[0].hidden, true); g.foes[0].x = S.BX + 3 * S.CELL; run(g, 3); assert.ok(!g.foes.length || g.foes[0].hp < g.foes[0].mhp); });
+test('yarn hits the lanes beside it, bones do not', () => { for (const [k, want] of [['tora', true], ['mike', false]]) { const g = fresh(); g.shade.add('2,0'); g.place(k, 2, 0); g.spawn('tanuki', 2, 500); g.spawn('tanuki', 3, 500); run(g, 4); assert.equal(g.foes[1].hp < g.foes[1].mhp, want, k); } });
+test('Shiro heals a neighbour while awake', () => { const g = fresh(); g.place('shiro', 2, 8); g.place('mike', 1, 8); g.cats[1].hp = 20; run(g, 3); assert.ok(g.cats[1].hp > 35); });
+test('frogs change lanes, a boar charge hurts and then stuns', () => { const g = fresh(); g.spawn('frog', 2, 800); run(g, 6); assert.notEqual(g.foes[0].r, 2); const h = fresh(); h.place('daifuku', 2, 7); h.spawn('boar', 2, S.BX + 8.9 * S.CELL); run(h, 3); assert.ok(h.cats[0].hp <= 310); });
+test('a boss takes two fish; three lost fish end the day', () => { const g = fresh(); g.spawn('chief', 0, S.BX - 33); run(g, 1); assert.equal(g.fishLeft(), 3); g.spawn('mouse', 4, S.BX - 33); run(g, 1); assert.deepEqual(g.over, { won: false, left: 2, stars: 0 }); });
+test('training raises health and strength; gentle mode softens visitors', () => { const g = fresh({ bonds: { mike: 3 } }); g.place('mike', 0, 8); assert.equal(g.cats[0].mhp, 109); const h = fresh({ gentle: true }); h.spawn('mouse', 0); assert.ok(h.foes[0].hp < 70); });
+test('quick sweeps build a combo bonus', () => { const g = fresh(); for (let i = 0; i < 3; i++) g.tokens.push({ x: 300, y: 300, v: 25, life: 5 }); const t = g.treats; assert.equal(g.collect(300, 300), 3); assert.equal(g.treats, t + 75 + 15); });
+test('both languages have the same keys and placeholders', () => { global.window = {}; require('../js/i18n.js'); const { en, vi } = window.TEXT, slots = s => (s.match(/\{\w+\}/g) || []).sort().join(); assert.deepEqual(Object.keys(en).sort(), Object.keys(vi).sort()); for (const k in en) assert.equal(slots(vi[k]), slots(en[k]), k); });
+test('every offline file exists', () => { const root = path.join(__dirname, '..'), list = fs.readFileSync(path.join(root, 'sw.js'), 'utf8').match(/FILES = \[(.*?)\]/)[1].match(/'([^']+)'/g).map(s => s.slice(1, -1)); for (const f of list) assert.ok(fs.existsSync(path.join(root, f)), f); });
+test('sunset ends a standoff: a healing cat cannot hold the last visitor forever', () => { const g = fresh(); g.time = g.C.D; g.place('daifuku', 2, 6); g.spawn('mouse', 2, S.BX + 7 * S.CELL); run(g, 120); assert.ok(g.over); });
