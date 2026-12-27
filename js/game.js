@@ -32,7 +32,7 @@ function el(tag, props, ...kids) {
   for (const k in props || {}) { const v = props[k]; if (k === 'on') n.addEventListener('click', v); else if (k in n && k !== 'style') n[k] = v; else n.setAttribute(k, v); }
   n.append(...kids.flat().filter(x => x != null && x !== false)); return n;
 }
-const dpr = Math.min(2, window.devicePixelRatio || 1);
+let dpr = Math.min(2, window.devicePixelRatio || 1), lite = false; // both drop on slow machines, see pace()
 function picture(size, paint) { const k = el('canvas', { width: size * 2, height: size * 2 }), g = k.getContext('2d'), old = A.use(g); g.scale(2, 2); paint(g); A.use(old); k.setAttribute('aria-hidden', 'true'); return k; }
 const catPic = (k, o, size = 88) => picture(size, g => { g.scale(size / 88, size / 88); const z = k === 'daifuku' ? .86 : 1; g.translate(46, 52); g.scale(z, z); A.cat(0, 0, k, o || {}, 0); });
 const foePic = (k, size = 88) => picture(size, g => { const z = size / 88 / (FOE[k].size ? FOE[k].size * .95 : 1); g.translate(size / 2, size * .57); g.scale(z, z); A.foe({ kind: k, x: 0, y: 0, hp: 1, mhp: 1, ph: 0, hurt: 0, pose: true, hidden: false }, 0); });
@@ -43,7 +43,7 @@ let toastT = 0; function toast(s) { $('toast').textContent = s; $('toast').hidde
 let g = null, mode = 'title', run = {}, selected = null, speed = 1, kb = null, coach = null, demo = null;
 const ptr = { x: -99, y: -99 }, holds = new Set();
 let floats = [], puffs = [], rings = [], shake = 0, flash = 0, banner = null, theme = 0, art = {};
-function paintSet(th, ponds, warm) { theme = th; art = { shade: A.garden(th, false, dpr, ponds, warm), sun: A.garden(th, true, dpr, ponds, warm), frame: A.frameOf(th, dpr) }; }
+let setArgs = []; function paintSet(th, ponds, warm) { setArgs = [th, ponds, warm]; theme = th; art = { shade: A.garden(th, false, dpr, ponds, warm), sun: A.garden(th, true, dpr, ponds, warm), frame: A.frameOf(th, dpr) }; }
 const cv = $('game'), ctx = cv.getContext('2d'); cv.width = W * dpr; cv.height = H * dpr;
 const musicScene = () => { const p = g ? g.time / g.C.D : 0; Sound.scene(mode !== 'play' ? 'title' : g.day >= MOON ? 'night' : 'day' + S.gardenOf(g.day), mode === 'play' && p > S.RUSH); };
 
@@ -336,6 +336,7 @@ const pill = (s, y, bg, col) => { ctx.font = '900 ' + 18 * big + 'px ' + FONT; c
 const TOP = S.rowOff(-.5), LOW = S.rowOff((H - BY) / CELL - .5); // skew of a beam at the fence and at the bottom edge
 function band(b, grow) { ctx.moveTo(b.l + TOP - grow, BY); ctx.lineTo(b.l + TOP + b.w + grow, BY); ctx.lineTo(b.l + LOW + b.w + grow, H); ctx.lineTo(b.l + LOW - grow, H); ctx.closePath(); }
 const dash = (r, c, col, w) => { ctx.strokeStyle = col; ctx.lineWidth = w || 3; ctx.setLineDash([9, 7]); ctx.beginPath(); ctx.roundRect(BX + c * CELL + 4, BY + r * CELL + 4, CELL - 8, CELL - 8, 12); ctx.stroke(); ctx.setLineDash([]); };
+const RIM = [[0, 0, W, 108], [0, 108, BX + 20, H - 108], [BX + BW - 12, 108, W - BX - BW + 12, H - 108]];
 function draw(now) {
   const t = now / 1000, q = g || demo, playing = mode === 'play', D = q.C.D, p = Math.min(1, q.time / D), night = theme === 3, slow = calm();
   if (!g) { q.time = D * (slow ? .3 : .5 - .5 * Math.cos(t * .12)); for (const c of q.cats) c.asleep = q.sunny(c.r, c.c); }
@@ -343,20 +344,22 @@ function draw(now) {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0); const [s0, s1] = A.skyAt(theme, g ? p : .4), sky = ctx.createLinearGradient(0, 0, 0, 100); sky.addColorStop(0, s0); sky.addColorStop(1, s1); ctx.fillStyle = sky; ctx.fillRect(0, 0, W, 104);
   const raw = im => { ctx.save(); ctx.setTransform(1, 0, 0, 1, sx * dpr, sy * dpr); ctx.drawImage(im, 0, 0); ctx.restore(); };
   if (night) { ctx.fillStyle = 'rgba(255,255,255,.8)'; for (let i = 0; i < 26; i++) { ctx.globalAlpha = .3 + .5 * Math.abs(Math.sin(t * .7 + i)); ctx.fillRect(170 + i * 137 % 780, 8 + i * 31 % 52, 1.8, 1.8); } ctx.globalAlpha = 1; }
+  // the frame painting is empty in the middle: draw only its top, left and right strips
+  const rim = () => { ctx.save(); ctx.setTransform(1, 0, 0, 1, sx * dpr, sy * dpr); for (const [x, y, w, h] of RIM) { const a = [x * dpr, y * dpr, w * dpr, h * dpr]; ctx.drawImage(art.frame, ...a, ...a); } ctx.restore(); };
   clock(q, p, t, night);
   ctx.save(); ctx.beginPath(); ctx.rect(0, 100, W, H); ctx.clip(); raw(art.shade);
   // light on the lawn, feathered at the edges
   ctx.beginPath(); ctx.rect(BX, BY, BW, H - BY); ctx.clip(); const beams = q.beams();
-  for (const [grow, al] of [[10, .22], [6, .34], [2, .5], [-2, 1]]) { ctx.save(); ctx.beginPath(); for (const b of beams) band(b, grow); ctx.clip(); ctx.globalAlpha = al * (q.sunset ? 0 : q.overcast ? .16 : 1); raw(art.sun); ctx.restore(); }
+  for (const [grow, al] of lite ? [[3, .5], [-2, 1]] : [[10, .22], [6, .34], [2, .5], [-2, 1]]) { ctx.save(); ctx.beginPath(); for (const b of beams) band(b, grow); ctx.clip(); ctx.globalAlpha = al * (q.sunset ? 0 : q.overcast ? .16 : 1); raw(art.sun); ctx.restore(); }
   for (const s of q.warm) { const [r, c] = s.split(',').map(Number), x = BX + c * CELL, y = BY + r * CELL; if (q.shade.has(s) || q.sunset) continue; ctx.save(); ctx.beginPath(); ctx.ellipse(x + 42, y + 44, 42, 38, 0, 0, 7); ctx.clip(); raw(art.sun); ctx.restore(); }
   for (const s of q.shade) { const [r, c] = s.split(',').map(Number); ctx.save(); ctx.beginPath(); ctx.ellipse(BX + c * CELL + 42, BY + r * CELL + 46, 41, 37, 0, 0, 7); ctx.clip(); raw(art.shade); ctx.fillStyle = 'rgba(20,40,70,.16)'; ctx.fillRect(0, 0, W, H); ctx.restore(); }
-  ctx.restore(); raw(art.frame);
+  ctx.restore(); rim();
   ctx.save(); ctx.translate(sx, sy);
   for (let r = 0; r < ROWS; r++) { const y = BY + r * CELL + 30, sw = slow ? 0 : Math.sin(t * 1.6 + r) * .08; ctx.strokeStyle = INK; ctx.lineWidth = 2; if (q.fish[r]) { ctx.save(); ctx.translate(72, y - 10); ctx.rotate(sw); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, 9); ctx.stroke(); A.fish(0, 30, 1.5, -Math.PI / 2); ctx.restore(); } else { ctx.beginPath(); ctx.moveTo(72, y - 10); ctx.lineTo(72, y + 2); ctx.stroke(); ctx.globalAlpha = .5; ctx.setLineDash([3, 4]); ctx.beginPath(); ctx.ellipse(72, y + 20, 8, 17, 0, 0, 7); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1; } }
   if (playing) guides(q, t);
   for (let r = 0; r < ROWS; r++) row(q, r, t);
   // sunlight falls over everyone standing in it
-  if (!q.overcast && !q.sunset) { ctx.save(); ctx.beginPath(); ctx.rect(BX, BY, BW, H - BY); ctx.clip(); ctx.beginPath(); for (const b of beams) band(b, 0); ctx.clip(); ctx.globalCompositeOperation = 'soft-light'; ctx.fillStyle = night ? 'rgba(190,220,255,.4)' : 'rgba(255,214,110,.42)'; ctx.fillRect(BX, BY, BW, H - BY); ctx.globalCompositeOperation = 'source-over';
+  if (!q.overcast && !q.sunset) { ctx.save(); ctx.beginPath(); ctx.rect(BX, BY, BW, H - BY); ctx.clip(); ctx.beginPath(); for (const b of beams) band(b, 0); ctx.clip(); if (!lite) { ctx.globalCompositeOperation = 'soft-light'; ctx.fillStyle = night ? 'rgba(190,220,255,.4)' : 'rgba(255,214,110,.42)'; ctx.fillRect(BX, BY, BW, H - BY); ctx.globalCompositeOperation = 'source-over'; }
     for (const b of beams) { for (let i = 0; i < 3; i++) { const x = b.l + (i + .5) * b.w / 3 + (slow ? 0 : Math.sin(t * .4 + i * 2) * 14); ctx.fillStyle = 'rgba(255,255,235,.07)'; ctx.beginPath(); ctx.moveTo(x + 30, BY); ctx.lineTo(x + 62, BY); ctx.lineTo(x + 14, H); ctx.lineTo(x - 26, H); ctx.fill(); } ctx.fillStyle = 'rgba(255,253,225,.8)'; if (!slow) for (let i = 0; i < 9; i++) { const u = (i * .618 + t * .03) % 1, v = (i * .37 + t * (.02 + i * .002)) % 1; ctx.beginPath(); ctx.arc(b.l + S.rowOff(v * 5 - .5) + u * b.w, BY + v * BH, 1.2 + i % 3 * .6, 0, 7); ctx.fill(); } } ctx.restore(); }
   const dusk = night ? 0 : Math.max(0, (p - .62) / .38); if (g && dusk > 0) { ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = 'rgba(255,170,120,' + dusk * .36 + ')'; ctx.fillRect(0, 96, W, H); ctx.globalCompositeOperation = 'source-over'; }
   if (q.overcast) { ctx.fillStyle = 'rgba(52,66,110,.24)'; ctx.fillRect(0, 96, W, H); const k = q.clouds.find(z => q.time >= z.t && q.time < z.t + z.d); if (k) { const x = BX - 200 + (q.time - k.t) / k.d * (BW + 400); ctx.fillStyle = 'rgba(28,36,76,.16)'; for (const [dx, dy, rx, ry] of [[-60, 150, 150, 80], [70, 200, 170, 100], [0, 280, 190, 90]]) { ctx.beginPath(); ctx.ellipse(x + dx, BY + dy, rx, ry, 0, 0, 7); ctx.fill(); } } }
@@ -418,8 +421,16 @@ function step(dt) {
   for (let left = dt * speed; left > 0 && !g.over; left -= .05) g.update(Math.min(.05, left));
   for (const e of g.ev.splice(0)) ON[e.e] && ON[e.e](e);
 }
+// Firefox draws canvas on the CPU, and old phones are slow: when a second of frames can't keep up, use fewer pixels, then simpler light.
+// 36 ms, not 33: a phone in low-power mode holds a steady 30 frames and is not struggling.
+let paceN = 0, paceGap = 0, paceDraw = 0, drawCost = 0;
+function pace(gap, cost) { // runs before drawing, because resizing clears the canvas
+  if (gap > 400) return; paceGap += gap; paceDraw += cost; if (++paceN < 30) return;
+  const slow = paceGap / paceN > 36 || paceDraw / paceN > 15; paceN = paceGap = paceDraw = 0; if (!slow || lite) return;
+  if (dpr > 1) { dpr = dpr > 1.5 ? 1.5 : 1; cv.width = W * dpr; cv.height = H * dpr; paintSet(...setArgs); } else lite = true;
+}
 function frame(now) {
-  const dt = Math.min(.05, Math.max(0, now - last) / 1000); last = now;
+  const gap = now - last, dt = Math.min(.1, Math.max(0, gap) / 1000); last = now;
   if (mode === 'play') {
     if (!holds.size) step(dt); else for (const e of g.ev.splice(0)) ON[e.e] && ON[e.e](e);
     if (coach && !holds.size) { coach.t += dt; if (coach.step === 6 && coach.t > 9) endCoach(); if (coach && coach.step === 3 && coach.t > 7) coachStep(4); }
@@ -427,10 +438,10 @@ function frame(now) {
     syncTray(); if (g.over) finish();
   }
   if (!holds.has('user')) { shake = Math.max(0, shake - dt); if (banner && (banner.life -= dt) <= 0) banner = null; for (const f of floats) { f.life -= dt; f.y -= 26 * dt; } floats = floats.filter(f => f.life > 0); for (const z of puffs) { z.life -= dt; z.x += z.vx * dt; z.y += z.vy * dt; z.vy += 160 * dt; } puffs = puffs.filter(z => z.life > 0); for (const z of rings) z.life -= dt; rings = rings.filter(z => z.life > 0); }
-  draw(now); if (miniRun) miniRun(now); requestAnimationFrame(frame);
+  pace(gap, drawCost); const t0 = performance.now(); draw(now); drawCost = performance.now() - t0; if (miniRun) miniRun(now); requestAnimationFrame(frame);
 }
 $('rotate').hidden = load('rotate-seen', 0) == 1; $('rotateClose').addEventListener('click', () => { $('rotate').hidden = true; save('rotate-seen', 1); });
 document.body.classList.toggle('calm', opt.calm); relabel(); toTitle(); requestAnimationFrame(frame);
-if (location.hash === '#test') window.hinata = { get g() { return g; }, get mode() { return mode; }, step, begin: (day, hand) => { run = { day, hand }; begin(); endCoach(); }, holds };
+if (location.hash === '#test') window.hinata = { get g() { return g; }, get mode() { return mode; }, get detail() { return [dpr, lite]; }, step, begin: (day, hand) => { run = { day, hand }; begin(); endCoach(); }, holds };
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
