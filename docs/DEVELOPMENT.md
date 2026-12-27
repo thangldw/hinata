@@ -9,7 +9,7 @@ Plain scripts loaded in order: `sim`, `i18n`, `audio`, `art`, `game`. No build s
 - **Pausing:** `holds` is a set of reasons (`user`, `sheet`, `coach`); the rules run only when it is empty.
 - **Text:** add every string to both languages in `js/i18n.js`; a test compares keys and placeholders.
 - **Offline:** when you add a file, list it in `sw.js`. Own files are network-first, so updates show at once.
-- **Saves:** `hinata-stars`, `-day`, `-moon-best`, `-daily`, `-album`, `-muted` are unchanged since v0.7.0. New: `-bonds`, `-hand`, `-badges`, `-streak`, `-settings`, `-taught`.
+- **Saves:** `hinata-stars`, `-day`, `-moon-best`, `-daily`, `-album`, `-muted` hold progress from earlier versions too, so keep their format. The rest: `-bonds`, `-hand`, `-badges`, `-streak`, `-settings`, `-taught`.
 
 ## Test
 `node --test "tests/*.test.js"` covers the rules and has a middling bot play every day. `node tests/bot.js` prints win rates; run it after changing any number.
