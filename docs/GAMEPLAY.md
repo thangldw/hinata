@@ -1,49 +1,55 @@
 # Gameplay
 
-## Sunbeam
-A skewed band of sunlight, 4 tiles wide, sweeps across the 9x5 garden over each day (5 tiles of travel). A tile is *sunny* when the band covers it, it is not under a parasol, and no cloud is overhead.
-- Cat in sun: falls asleep and produces fish tokens.
-- Cat in shade: awake, attacks foes in its lane.
-- Dashed lines show where the band will be in 10 s, and the placement hint says when a square will fall asleep or wake soon (clouds aside).
-- A cat that napped for more than 3 s and then loses the sun gets a wake-up move: it charges `min(2, 0.5 + nap/20)` and fires it at the next foe in its lane.
+Numbers mirror `js/sim.js`; if they differ, the code wins.
+
+## Sunlight
+A square is *sunny* when a beam covers it, it has no parasol and no cloud is overhead. A cat in the sun naps and makes fish; in the shade it is awake and guards its lane. Dashed lines show the beam 10 s ahead.
+
+| Path | Movement |
+|---|---|
+| out | 4 squares wide, away from the house |
+| home | 4 wide, towards the house |
+| swing | 4 wide, out and back |
+| split | two beams, 2 wide, crossing |
+
+Warm stones are always sunny, even under a cloud. Ponds cannot hold a cat. Eight seconds after the day's end the light goes out and every cat wakes.
+
+A nap longer than 3 s stores a wake-up move of strength `min(2, 0.5 + nap/20)`.
 
 ## Cats
-| Cat | Cost | HP | Cooldown | Fish per token | Notes |
-|---|---|---|---|---|---|
-| Kitten | 50 | 60 | 4 s | 25 | small, cheap |
-| Mike | 75 | 80 | 5 s | 35 | all-rounder |
-| Daifuku | 50 | 400 | 12 s | 60 | large tank, big fish |
-| Kuro | 100 | 120 | 8 s | 35 | |
-| Suzu | 75 | 90 | 7 s | 35 | slows foes to 0.55x within 3.5 tiles |
+| Cat | Cost | HP | Card cooldown | Fish | Awake | Wake-up move |
+|---|---|---|---|---|---|---|
+| Kitten | 50 | 60 | 4 s | 25 every 12 s | weak swats | runs down the lane |
+| Mike | 75 | 80 | 5 s | 35 / 24 s | throws bones, 20 per 1.4 s | three piercing bones |
+| Daifuku | 50 | 400 | 12 s | 60 / 30 s | blocks; heals 15/s asleep | pushes and stuns |
+| Kuro | 100 | 120 | 8 s | 35 / 24 s | 45 per 0.6 s, close range | pounce, 120 |
+| Suzu | 75 | 90 | 7 s | 35 / 24 s | slows to 0.55x within 3.5 squares | stuns the lane |
+| Tora (day 6) | 125 | 140 | 9 s | 40 / 24 s | yarn, 26 per 2.1 s, also hits the lanes beside | giant yarn |
+| Shiro (day 8) | 75 | 100 | 9 s | 35 / 24 s | heals the 8 squares around her, 7/s | heals 80 at once |
 
-Cards unlocked per day: 2 / 3 / 4 / 5 / 5.
+Training costs 1, 2 and 3 stars per level. Each level adds 12% HP and strength and shortens fish time. It does not apply in the daily garden.
 
-## Foes
-| Foe | HP | Speed | Damage | Behaviour |
+## Visitors
+| Visitor | HP | Speed | Damage | Behaviour |
 |---|---|---|---|---|
-| Mouse | 70 | 16 | 9 | baseline |
-| Crow | 55 | 26 | 9 | hops over the first cat in its lane |
-| Tanuki | 300 | 11 | 20 | tank |
-| Mole | 60 | 15 | 10 | ignores sleeping cats |
-| Weasel | 50 | 34 | 8 | 0.4x speed while in sunlight |
+| Mouse | 70 | 16 | 9 | |
+| Crow | 55 | 26 | 9 | hops over the first cat |
+| Tanuki | 300 | 11 | 20 | |
+| Mole | 60 | 15 | 10 | passes under sleeping cats |
+| Weasel | 50 | 34 | 8 | 0.4x speed in sunlight |
+| Frog | 90 | 19 | 10 | changes lane every 4 s |
+| Boar | 230 | 13 | 16 | one charge for 90, then stunned |
+| Fox | 120 | 18 | 14 | unseen and unhittable in the shade unless a cat is within 1.6 squares |
+| Tanuki chief (day 5) | 850 | 8 | 28 | boss |
+| Giant toad (day 10) | 1050 | 8 | 28 | boss, changes lane every 6 s |
+| Nine-tails (day 15) | 1250 | 9 | 26 | boss, changes lane every 8 s and calls a mouse |
 
-## Days
-Five days, day length 90 / 110 / 130 / 140 / 150 s, starting fish 150 / 150 / 175 / 175 / 200. A "rush" marker on the progress bar sits at 82% of the day. From day 3, clouds pass over the garden (about 7 s each, warned 3 s ahead) and switch the sun off.
+A boss that gets through takes two fish. Gentle mode: visitors have 70% HP and 85% speed.
 
-## Stars and day select
-Finishing a day awards stars for the drying fish still on the rack: 5 fish = 3 stars, 4 = 2, 3 = 1. Best stars per day are kept in `localStorage` (`hinata-stars`), and the title and end-of-day cards show a day picker for every unlocked day.
-
-## Moonlight (endless)
-Clearing day 5 unlocks Moonlight, an endless night shift with all five cats. Night *n* (from 0) lasts `150 + 12n` s, spawns faster (`i0 = max(2.6, 4.4 - 0.25n)`, `i1 = max(1.2, 2 - 0.12n)`), starts with `200 + 25n` fish, and gives every foe `1 + 0.18n` times its HP. The run ends when three fish are stolen; the best night reached is stored as `hinata-moon-best`.
-
-## Daily garden
-The Daily button plays day 4's rules (four cats, parasols, clouds, tanuki and moles) with spawns, lanes and clouds drawn from a generator seeded by the local date, so everyone gets the same garden on the same day and a new one at midnight. It does not touch day stars or progress; the best result of the day (stars, then intruders shooed) is kept in `hinata-daily`.
-
-## Album
-The Album button lists the five cats and five visitors. A cat appears once you have placed it, a visitor once you have shooed one; lifetime counts and pats are stored in `hinata-album` (saved at the end of each day and when the album closes).
+## Modes
+- **Days 1–15:** the evening rush starts at 82% of the day. Stars: 5 fish = 3, 4 = 2, 3 = 1.
+- **Daily garden:** day 4's rules with visitors, lanes, clouds and sun path seeded by the local date. Winning on consecutive dates builds a streak.
+- **Moonlight** (after day 5): night *n* from 0 lasts `150 + 12n` s, visitors have `1 + 0.18n` times the HP, and the sun path rotates.
 
 ## Economy
-Each fish token has a 1/15 chance to be golden; collected by hand it pays 4x its value (counted in the album), auto-credited it pays the normal value.
-Collecting fish tokens by hand within 1.6 s of each other builds a combo; from the third token on, each one pays an extra `5 x combo` fish. Fish tokens credit automatically after 5 s. Passive drip: 25 fish every 10 s. Parasol: 25 fish, 6 s cooldown. Shoo refunds half the cat's cost.
-
-Values mirror the constants `KIND`, `FOE` and `DAYS` in `index.html`; if they differ, the code wins.
+Fish collected within 1.6 s of each other build a combo; from the third, each pays an extra `5 x combo`. 1 in 15 is golden and pays 4x by hand. Uncollected fish credit themselves after 5 s. 25 fish arrive every 10 s. Parasol: 25 fish, 6 s cooldown.
