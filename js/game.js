@@ -289,13 +289,17 @@ const SHEETS = {
   bonds: () => { const pool = catPool(), again = () => { save('bonds', bonds); openSheet('bonds'); };
     return [T('bonds'), el('div', {}, el('p', {}, T('bondHint')), el('h3', {}, T('starsFree', { n: starsFree() })), ORDER.map(k => { const lv = bonds[k] || 0, cost = S.BOND_COST[lv], met = pool.includes(k); return el('div', { className: 'train' }, catPic(k), el('b', {}, T(k), el('span', { className: 'pips', role: 'img', 'aria-label': T('level', { n: lv }) }, '★'.repeat(lv) + '☆'.repeat(3 - lv))), el('small', {}, met ? T('b_' + k) : T('meetFirst', { n: joinsOn(k) })), met && (cost ? btn('tool', T('train', { n: cost }), () => { bonds[k] = lv + 1; sfx.badge(); again(); }, { disabled: starsFree() < cost }) : el('small', {}, T('maxed')))); }), starsSpent() > 0 && btn('link', T('refund'), () => { bonds = {}; again(); }))]; },
   share: text => [T('share'), el('textarea', { readOnly: true, rows: 5, value: text, style: 'width:100%;font:inherit' })],
-  support: prompted => [T(prompted ? 'thanks' : 'support'), el('div', {}, el('p', {}, el('b', {}, T('supTitle')), ' ', T('supText')), el('div', { className: 'fuel-grid' },
-    el('figure', {}, el('img', { src: 'https://thangldw.github.io/assets/support-kofi.png', alt: 'Ko-fi QR code', className: 'kofi-qr' }), T('global'), el('a', { className: 'kofi', href: 'https://ko-fi.com/thangldw', target: '_blank', rel: 'noopener noreferrer' }, T('kofi'))),
-    el('figure', {}, el('img', { src: 'https://thangldw.github.io/assets/support-shopeepay.jpg', alt: 'ShopeePay QR code' }), T('vietnam'), el('a', { href: 'https://thangldw.github.io/assets/support-shopeepay.jpg', target: '_blank', rel: 'noopener noreferrer' }, T('openQr')))),
-    prompted && btn('link', T('noRemind'), () => { try { localStorage.setItem('thangldw-support:prompt-muted', '1'); } catch (e) {} sheet.close(); }))]
+  // One way to give at a time, starting with the one that suits the language, as on thangldw.github.io.
+  support: prompted => { const at = 'https://thangldw.github.io/assets/', ways = {
+    vietnam: el('section', {}, el('img', { src: at + 'support-shopeepay.jpg', alt: T('bankAlt') }), el('p', {}, T('bankNote')), el('a', { className: 'give', href: at + 'support-shopeepay.jpg', download: 'thangldw-support-vietqr.jpg', target: '_blank', rel: 'noopener noreferrer' }, T('saveQr'))),
+    world: el('section', {}, el('img', { src: at + 'support-kofi.png', alt: T('kofiAlt'), className: 'kofi-qr' }), el('p', {}, T('kofiNote')), el('a', { className: 'give', href: 'https://ko-fi.com/thangldw', target: '_blank', rel: 'noopener noreferrer' }, T('kofi')))
+  }, tabs = Object.keys(ways).map(k => btn('', T(k), () => pick(k))), pick = way => Object.keys(ways).forEach((k, i) => { ways[k].hidden = k !== way; tabs[i].setAttribute('aria-pressed', String(k === way)); });
+    pick(opt.lang === 'vi' ? 'vietnam' : 'world');
+    return [T('support'), el('div', { className: 'coffee' }, prompted && el('b', {}, T('thanks')), el('p', {}, T('supText')), el('div', { className: 'ways', role: 'group', 'aria-label': T('support') }, tabs), ways.vietnam, ways.world, el('p', { className: 'any' }, T('anyAmount')),
+      prompted && btn('link', T('noRemind'), () => { try { localStorage.setItem('thangldw-support:prompt-muted', '1'); } catch (e) {} sheet.close(); }))]; }
 };
 function openSheet(kind, arg) {
-  const top = sheetKind === kind && sheet.open ? sheet.scrollTop : 0, [title, body] = SHEETS[kind](arg); sheetKind = kind; holds.add('sheet');
+  const top = sheetKind === kind && sheet.open ? sheet.scrollTop : 0, [title, body] = SHEETS[kind](arg); sheetKind = kind; holds.add('sheet'); sheet.classList.toggle('narrow', kind === 'support');
   $('sheetTitle').textContent = title; $('sheetBody').textContent = ''; $('sheetBody').append(body); if (!sheet.open) sheet.showModal(); sheet.scrollTop = top; syncBar();
 }
 sheet.addEventListener('close', () => { sheetKind = null; holds.delete('sheet'); save('album', album); syncBar(); });
@@ -313,7 +317,7 @@ $('pauseBtn').addEventListener('click', e => { togglePause(); if (e.detail) e.cu
 $('speedBtn').addEventListener('click', e => { speed = speed % 3 + 1; syncBar(); if (e.detail) e.currentTarget.blur(); });
 function syncBar() { document.querySelectorAll('.in-play').forEach(b => { b.hidden = mode !== 'play'; }); $('pauseBtn').textContent = T(holds.has('user') ? 'resume' : 'pause'); $('speedBtn').textContent = T('speed', { n: speed }); }
 document.addEventListener('visibilitychange', () => { if (document.hidden) { save('album', album); if (mode === 'play') { holds.add('user'); syncBar(); } } });
-function relabel() { document.documentElement.lang = opt.lang; document.querySelectorAll('[data-t]').forEach(n => { n.textContent = T(n.dataset.t); }); cv.setAttribute('aria-label', T('board')); syncBar(); if (mode === 'play') { buildTray(); if (coach) coachStep(coach.step); } else if (mode === 'title' && repaint) repaint(); }
+function relabel() { document.documentElement.lang = opt.lang; document.querySelectorAll('[data-t]').forEach(n => { n.textContent = T(n.dataset.t); }); document.querySelectorAll('[data-label]').forEach(n => { n.title = T(n.dataset.label); n.setAttribute('aria-label', n.title); }); cv.setAttribute('aria-label', T('board')); syncBar(); if (mode === 'play') { buildTray(); if (coach) coachStep(coach.step); } else if (mode === 'title' && repaint) repaint(); }
 
 // photo: the current frame with a polaroid border and caption
 function photo() {
