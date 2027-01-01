@@ -188,7 +188,7 @@ button.one:hover { background: var(--indigo-3); }
   .purse, .noren { position: relative; left: auto; top: auto; }
   .purse { width: 100%; height: 40px; gap: 4px; font-size: 1.15rem; } .purse canvas { width: 28px; }
   .noren { flex-direction: column; gap: calc(3 * var(--u)); padding: 0 3px; }
-  .noren::before { left: -2px; right: -2px; }
+  .noren::before { left: 0; right: 0; } /* wider than the cards, but not past the edge of the screen */
   .panel { width: 100%; height: calc(88 * var(--u)); } .panel[aria-pressed=true] { transform: scaleX(1.06); }
   .panel canvas { top: calc(12 * var(--u)); width: calc(52 * var(--u)); height: calc(52 * var(--u)); } .panel .name { bottom: calc(4 * var(--u)); font-size: .72rem; } .panel .cost { font-size: .8rem; }
   .coach { bottom: 8px; width: calc(100% - 16px); }
@@ -219,3 +219,4 @@ button.one:hover { background: var(--indigo-3); }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } }
 .calm *, .calm *::before { animation: none !important; transition: none !important; }
+@media (max-width: 359px) and (orientation: portrait) { .bar { gap: 4px; } .bar .tool { padding: 0 6px; } .bar .cup-btn { padding: 0; } }
